@@ -29,6 +29,7 @@ def seed_data():
     try:
 
         def get_or_create(model, name):
+
             item = (
                 db.query(model)
                 .filter(model.name == name)
@@ -44,7 +45,7 @@ def seed_data():
 
         if db.query(User).first():
 
-            print("Users already exist. Adding comments...")
+            print("Users already exist. Adding blogs...")
 
             admin_user = (
                 db.query(User)
@@ -118,31 +119,100 @@ to help maintain moisture.
                 )
             ]
 
-            for english_blog in english_blogs:
+            arabic_blogs = [
+                Blog(
+                    title="نصائح مهمة للعناية بالشعر",
+                    slug="hair-care-tips-ar",
+                    seo_title="أفضل طرق العناية بالشعر",
+                    description="نصائح بسيطة للحصول على شعر صحي وجميل.",
+                    content="""
+العناية بالشعر مهمة للحصول على شعر صحي وجميل.
+
+اختاري الشامبو المناسب لنوع شعرك، واستخدمي البلسم
+وحمامات الكريم، وتجنبي الاستخدام المفرط لأدوات التصفيف الحرارية.
+""",
+                    view_num=0,
+                    user_id=admin_user.id,
+                    language="ar"
+                ),
+                Blog(
+                    title="كيف تعتنين بأظافرك؟",
+                    slug="nail-care-tips-ar",
+                    seo_title="أفضل طرق العناية بالأظافر",
+                    description="نصائح بسيطة للحفاظ على أظافر صحية وجميلة.",
+                    content="""
+العناية بالأظافر مهمة للحفاظ على صحة وجمال اليدين.
+
+حافظي على نظافة أظافرك، وقصيها بانتظام،
+واستخدمي منتجات الترطيب المناسبة.
+""",
+                    view_num=0,
+                    user_id=admin_user.id,
+                    language="ar"
+                ),
+                Blog(
+                    title="العناية بالبشرة قبل المكياج",
+                    slug="skin-care-before-makeup-ar",
+                    seo_title="العناية بالبشرة قبل وضع المكياج",
+                    description="نصائح مفيدة لتحضير البشرة قبل وضع المكياج.",
+                    content="""
+تحضير البشرة قبل وضع المكياج خطوة مهمة.
+
+نظفي بشرتك جيداً، واستخدمي مرطباً مناسباً،
+ولا تنسي استخدام واقي الشمس خلال النهار.
+""",
+                    view_num=0,
+                    user_id=admin_user.id,
+                    language="ar"
+                ),
+                Blog(
+                    title="كيفية العناية بالشعر الجاف",
+                    slug="dry-hair-care-ar",
+                    seo_title="أفضل طرق العناية بالشعر الجاف",
+                    description="طرق بسيطة للعناية بالشعر الجاف وتقويته.",
+                    content="""
+يحتاج الشعر الجاف عادةً إلى المزيد من الترطيب والعناية.
+
+استخدمي الشامبو والبلسم وقناع الشعر المناسب
+للمساعدة في الحفاظ على رطوبة الشعر.
+""",
+                    view_num=0,
+                    user_id=admin_user.id,
+                    language="ar"
+                )
+            ]
+
+            for blog in english_blogs + arabic_blogs:
 
                 existing_blog = (
                     db.query(Blog)
-                    .filter(Blog.slug == english_blog.slug)
+                    .filter(Blog.slug == blog.slug)
                     .first()
                 )
 
                 if not existing_blog:
-                    db.add(english_blog)
+                    db.add(blog)
 
             db.flush()
 
-            # English Categories
             category_en1 = get_or_create(Category, "Hair Care")
             category_en2 = get_or_create(Category, "Nail Care")
             category_en3 = get_or_create(Category, "Skin Care")
 
-            # English Tags
             tag_en1 = get_or_create(Tag, "Hair")
             tag_en2 = get_or_create(Tag, "Nails")
             tag_en3 = get_or_create(Tag, "Skin")
             tag_en4 = get_or_create(Tag, "Beauty Care")
 
-            # Connect English Blogs
+            category_ar1 = get_or_create(Category, "العناية بالشعر")
+            category_ar2 = get_or_create(Category, "العناية بالأظافر")
+            category_ar3 = get_or_create(Category, "العناية بالبشرة")
+
+            tag_ar1 = get_or_create(Tag, "الشعر")
+            tag_ar2 = get_or_create(Tag, "الأظافر")
+            tag_ar3 = get_or_create(Tag, "البشرة")
+            tag_ar4 = get_or_create(Tag, "العناية بالجمال")
+
             english_blog_relations = [
                 ("hair-care-tips-en", category_en1, [tag_en1, tag_en4]),
                 ("nail-care-tips-en", category_en2, [tag_en2, tag_en4]),
@@ -162,6 +232,25 @@ to help maintain moisture.
                     blog.category_id = category.id
                     blog.tags = tags
 
+            arabic_blog_relations = [
+                ("hair-care-tips-ar", category_ar1, [tag_ar1, tag_ar4]),
+                ("nail-care-tips-ar", category_ar2, [tag_ar2, tag_ar4]),
+                ("skin-care-before-makeup-ar", category_ar3, [tag_ar3, tag_ar4]),
+                ("dry-hair-care-ar", category_ar1, [tag_ar1, tag_ar4]),
+            ]
+
+            for slug, category, tags in arabic_blog_relations:
+
+                blog = (
+                    db.query(Blog)
+                    .filter(Blog.slug == slug)
+                    .first()
+                )
+
+                if blog:
+                    blog.category_id = category.id
+                    blog.tags = tags
+
             blogs = (
                 db.query(Blog)
                 .filter(Blog.language == "fa")
@@ -169,12 +258,6 @@ to help maintain moisture.
                 .limit(4)
                 .all()
             )
-
-            if not blogs:
-                db.commit()
-                print("English blogs and relations added successfully!")
-                print("No Persian blogs found!")
-                return
 
             comments_data = [
                 ("سارا", "مقاله خیلی مفیدی بود."),
@@ -185,19 +268,31 @@ to help maintain moisture.
 
             for blog, (name, content) in zip(blogs, comments_data):
 
-                db.add(
-                    Comment(
-                        blog_id=blog.id,
-                        name=name,
-                        content=content
+                existing_comment = (
+                    db.query(Comment)
+                    .filter(
+                        Comment.blog_id == blog.id,
+                        Comment.name == name,
+                        Comment.content == content
                     )
+                    .first()
                 )
+
+                if not existing_comment:
+                    db.add(
+                        Comment(
+                            blog_id=blog.id,
+                            name=name,
+                            content=content
+                        )
+                    )
 
             db.commit()
 
-            print("English blogs added successfully!")
-            print("English categories and tags connected successfully!")
-            print("Comments added successfully!")
+            print("English and Arabic blogs added successfully!")
+            print("English and Arabic categories and tags connected successfully!")
+            print("Comments checked successfully!")
+
             return
 
         admin_user = User(
@@ -360,6 +455,70 @@ to help maintain moisture.
             language="en"
         )
 
+        blog9 = Blog(
+            title="نصائح مهمة للعناية بالشعر",
+            slug="hair-care-tips-ar",
+            seo_title="أفضل طرق العناية بالشعر",
+            description="نصائح بسيطة للحصول على شعر صحي وجميل.",
+            content="""
+العناية بالشعر مهمة للحصول على شعر صحي وجميل.
+
+اختاري الشامبو المناسب لنوع شعرك، واستخدمي البلسم
+وحمامات الكريم، وتجنبي الاستخدام المفرط لأدوات التصفيف الحرارية.
+""",
+            view_num=0,
+            user_id=admin_user.id,
+            language="ar"
+        )
+
+        blog10 = Blog(
+            title="كيف تعتنين بأظافرك؟",
+            slug="nail-care-tips-ar",
+            seo_title="أفضل طرق العناية بالأظافر",
+            description="نصائح بسيطة للحفاظ على أظافر صحية وجميلة.",
+            content="""
+العناية بالأظافر مهمة للحفاظ على صحة وجمال اليدين.
+
+حافظي على نظافة أظافرك، وقصيها بانتظام،
+واستخدمي منتجات الترطيب المناسبة.
+""",
+            view_num=0,
+            user_id=admin_user.id,
+            language="ar"
+        )
+
+        blog11 = Blog(
+            title="العناية بالبشرة قبل المكياج",
+            slug="skin-care-before-makeup-ar",
+            seo_title="العناية بالبشرة قبل وضع المكياج",
+            description="نصائح مفيدة لتحضير البشرة قبل وضع المكياج.",
+            content="""
+تحضير البشرة قبل وضع المكياج خطوة مهمة.
+
+نظفي بشرتك جيداً، واستخدمي مرطباً مناسباً،
+ولا تنسي استخدام واقي الشمس خلال النهار.
+""",
+            view_num=0,
+            user_id=admin_user.id,
+            language="ar"
+        )
+
+        blog12 = Blog(
+            title="كيفية العناية بالشعر الجاف",
+            slug="dry-hair-care-ar",
+            seo_title="أفضل طرق العناية بالشعر الجاف",
+            description="طرق بسيطة للعناية بالشعر الجاف وتقويته.",
+            content="""
+يحتاج الشعر الجاف عادةً إلى المزيد من الترطيب والعناية.
+
+استخدمي الشامبو والبلسم وقناع الشعر المناسب
+للمساعدة في الحفاظ على رطوبة الشعر.
+""",
+            view_num=0,
+            user_id=admin_user.id,
+            language="ar"
+        )
+
         db.add_all([
             blog1,
             blog2,
@@ -368,38 +527,46 @@ to help maintain moisture.
             blog5,
             blog6,
             blog7,
-            blog8
+            blog8,
+            blog9,
+            blog10,
+            blog11,
+            blog12
         ])
 
         db.flush()
 
-        # Persian Categories
         category1 = get_or_create(Category, "مراقبت از مو")
         category2 = get_or_create(Category, "مراقبت از ناخن")
         category3 = get_or_create(Category, "مراقبت از پوست")
 
-        # English Categories
         category_en1 = get_or_create(Category, "Hair Care")
         category_en2 = get_or_create(Category, "Nail Care")
         category_en3 = get_or_create(Category, "Skin Care")
 
+        category_ar1 = get_or_create(Category, "العناية بالشعر")
+        category_ar2 = get_or_create(Category, "العناية بالأظافر")
+        category_ar3 = get_or_create(Category, "العناية بالبشرة")
+
         db.flush()
 
-        # Persian Tags
         tag1 = get_or_create(Tag, "مو")
         tag2 = get_or_create(Tag, "ناخن")
         tag3 = get_or_create(Tag, "پوست")
         tag4 = get_or_create(Tag, "مراقبت و زیبایی")
 
-        # English Tags
         tag_en1 = get_or_create(Tag, "Hair")
         tag_en2 = get_or_create(Tag, "Nails")
         tag_en3 = get_or_create(Tag, "Skin")
         tag_en4 = get_or_create(Tag, "Beauty Care")
 
+        tag_ar1 = get_or_create(Tag, "الشعر")
+        tag_ar2 = get_or_create(Tag, "الأظافر")
+        tag_ar3 = get_or_create(Tag, "البشرة")
+        tag_ar4 = get_or_create(Tag, "العناية بالجمال")
+
         db.flush()
 
-        # Connect Persian Blogs
         blog1.category_id = category1.id
         blog1.tags = [tag1, tag4]
 
@@ -412,7 +579,6 @@ to help maintain moisture.
         blog4.category_id = category1.id
         blog4.tags = [tag1, tag4]
 
-        # Connect English Blogs
         blog5.category_id = category_en1.id
         blog5.tags = [tag_en1, tag_en4]
 
@@ -424,6 +590,18 @@ to help maintain moisture.
 
         blog8.category_id = category_en1.id
         blog8.tags = [tag_en1, tag_en4]
+
+        blog9.category_id = category_ar1.id
+        blog9.tags = [tag_ar1, tag_ar4]
+
+        blog10.category_id = category_ar2.id
+        blog10.tags = [tag_ar2, tag_ar4]
+
+        blog11.category_id = category_ar3.id
+        blog11.tags = [tag_ar3, tag_ar4]
+
+        blog12.category_id = category_ar1.id
+        blog12.tags = [tag_ar1, tag_ar4]
 
         db.flush()
 
@@ -493,7 +671,12 @@ to help maintain moisture.
 
         print("DATA GENERATION COMPLETED")
         print("Users: 3")
-        print("Blogs: 8")
+        print("Blogs: 12")
+        print("Persian Blogs: 4")
+        print("English Blogs: 4")
+        print("Arabic Blogs: 4")
+        print("Categories: 9")
+        print("Tags: 12")
         print("Comments: 4")
         print("Galleries: 4")
 
