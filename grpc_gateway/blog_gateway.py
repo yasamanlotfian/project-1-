@@ -1,6 +1,7 @@
 
 from pathlib import Path
 import sys
+import json
 
 PROJECT_ROOT = Path(r"C:\Users\lotus\project")
 GRPC_BLOG_DIR = PROJECT_ROOT / "grpc" / "blog"
@@ -59,55 +60,49 @@ stub = blog_pb2_grpc.BlogServiceStub(channel)
 
 
 SUPPORTED_LANGUAGES = ("fa", "en", "ar")
+DEFAULT_LANGUAGE = "fa"
+TRANSLATIONS_DIR = PROJECT_ROOT / "translations"
 
 
-ERROR_MESSAGES = {
-    "fa": {
-        "invalid_language": "زبان انتخاب‌شده پشتیبانی نمی‌شود. از fa، en یا ar استفاده کنید.",
-        "invalid_request": "اطلاعات درخواست نامعتبر است.",
-        "not_found": "منبع مورد نظر پیدا نشد.",
-        "unauthorized": "احراز هویت ناموفق بود.",
-        "forbidden": "شما اجازه دسترسی به این منبع را ندارید.",
-        "already_exists": "این اطلاعات قبلاً ثبت شده است.",
-        "service_unavailable": "سرویس مورد نظر در دسترس نیست.",
-        "gateway_error": "خطا در ارتباط با سرویس.",
-        "internal_error": "خطای داخلی سرور."
-    },
+def translate_error(key, language=DEFAULT_LANGUAGE):
 
-    "en": {
-        "invalid_language": "Unsupported language. Use fa, en or ar.",
-        "invalid_request": "Invalid request data.",
-        "not_found": "Resource not found.",
-        "unauthorized": "Authentication failed.",
-        "forbidden": "You do not have permission to access this resource.",
-        "already_exists": "This information already exists.",
-        "service_unavailable": "The requested service is unavailable.",
-        "gateway_error": "Error communicating with the service.",
-        "internal_error": "Internal server error."
-    },
+    language = (language or DEFAULT_LANGUAGE).strip().lower()
+    language = language.replace("_", "-").split("-")[0]
 
-    "ar": {
-        "invalid_language": "اللغة المحددة غير مدعومة. استخدم fa أو en أو ar.",
-        "invalid_request": "بيانات الطلب غير صالحة.",
-        "not_found": "المورد غير موجود.",
-        "unauthorized": "فشل التحقق من الهوية.",
-        "forbidden": "ليس لديك إذن للوصول إلى هذا المورد.",
-        "already_exists": "هذه المعلومات مسجلة بالفعل.",
-        "service_unavailable": "الخدمة المطلوبة غير متاحة.",
-        "gateway_error": "حدث خطأ أثناء الاتصال بالخدمة.",
-        "internal_error": "خطأ داخلي في الخادم."
-    }
-}
+    if language not in SUPPORTED_LANGUAGES:
+        language = DEFAULT_LANGUAGE
+
+    languages_to_check = [language]
+    if language != DEFAULT_LANGUAGE:
+        languages_to_check.append(DEFAULT_LANGUAGE)
+
+    for lang in languages_to_check:
+        file_path = TRANSLATIONS_DIR / lang / "errors.json"
+
+        if not file_path.is_file():
+            continue
+
+        try:
+            with file_path.open("r", encoding="utf-8") as file:
+                messages = json.load(file)
+        except (OSError, json.JSONDecodeError):
+            continue
+
+        message = messages.get(key)
+        if isinstance(message, str) and message:
+            return message
+
+    return key
 
 
 def get_language(language=None):
 
-    language = (language or "fa").strip().lower()
+    language = (language or DEFAULT_LANGUAGE).strip().lower()
 
     if language not in SUPPORTED_LANGUAGES:
         raise HTTPException(
             status_code=400,
-            detail=ERROR_MESSAGES["fa"]["invalid_language"]
+            detail=translate_error("invalid_language", DEFAULT_LANGUAGE)
         )
 
     return language
@@ -115,26 +110,13 @@ def get_language(language=None):
 
 def get_request_language(request: Request):
 
-    language = request.headers.get("Language", "fa")
+    language = request.headers.get("Language", DEFAULT_LANGUAGE)
     language = language.strip().lower()
 
     if language not in SUPPORTED_LANGUAGES:
-        return "fa"
+        return DEFAULT_LANGUAGE
 
     return language
-
-
-def get_message(language, error_code):
-
-    messages = ERROR_MESSAGES.get(
-        language,
-        ERROR_MESSAGES["fa"]
-    )
-
-    return messages.get(
-        error_code,
-        messages["internal_error"]
-    )
 
 
 class CreateBlogRequest(BaseModel):
@@ -173,47 +155,44 @@ def handle_grpc_error(exc: RpcError, language="fa"):
     if code == grpc.StatusCode.UNAUTHENTICATED:
         raise HTTPException(
             status_code=401,
-            detail=details or get_message(language, "unauthorized")
+            detail=details or translate_error("unauthorized", language)
         )
 
     if code == grpc.StatusCode.PERMISSION_DENIED:
         raise HTTPException(
             status_code=403,
-            detail=details or get_message(language, "forbidden")
+            detail=details or translate_error("forbidden", language)
         )
 
     if code == grpc.StatusCode.NOT_FOUND:
         raise HTTPException(
             status_code=404,
-            detail=details or get_message(language, "not_found")
+            detail=details or translate_error("not_found", language)
         )
 
     if code == grpc.StatusCode.INVALID_ARGUMENT:
         raise HTTPException(
             status_code=400,
-            detail=details or get_message(language, "invalid_request")
+            detail=details or translate_error("invalid_request", language)
         )
 
     if code == grpc.StatusCode.ALREADY_EXISTS:
         raise HTTPException(
             status_code=409,
-            detail=details or get_message(language, "already_exists")
+            detail=details or translate_error("already_exists", language)
         )
 
     if code == grpc.StatusCode.UNAVAILABLE:
         raise HTTPException(
             status_code=503,
-            detail=details or get_message(language, "service_unavailable")
+            detail=details or translate_error("service_unavailable", language)
         )
 
     raise HTTPException(
         status_code=502,
         detail={
             "grpc_code": code.name if code else "UNKNOWN",
-            "message": details or get_message(
-                language,
-                "gateway_error"
-            )
+            "message": details or translate_error("gateway_error", language)
         }
     )
 
@@ -244,10 +223,7 @@ async def validation_exception_handler(
     return JSONResponse(
         status_code=422,
         content={
-            "detail": get_message(
-                language,
-                "invalid_request"
-            )
+            "detail": translate_error("invalid_request", language)
         }
     )
 
@@ -261,13 +237,13 @@ async def http_exception_handler(
     language = get_request_language(request)
 
     if exc.status_code == 404 and exc.detail == "Not Found":
-        detail = get_message(language, "not_found")
+        detail = translate_error("not_found", language)
 
     elif exc.status_code == 401:
-        detail = get_message(language, "unauthorized")
+        detail = translate_error("unauthorized", language)
 
     elif exc.status_code == 403:
-        detail = get_message(language, "forbidden")
+        detail = translate_error("forbidden", language)
 
     else:
         detail = exc.detail
