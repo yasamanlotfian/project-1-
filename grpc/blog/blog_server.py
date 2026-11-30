@@ -1,5 +1,4 @@
 
-
 import sys
 import re
 from concurrent import futures
@@ -12,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 sys.path.insert(0, r"C:\Users\lotus\project")
 
 from database import SessionLocal
+from common.i18n import translate_error
 
 from tables.user import User
 from tables.blog import Blog
@@ -37,54 +37,10 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
         if language not in ("fa", "en", "ar"):
             context.abort(
                 grpc.StatusCode.INVALID_ARGUMENT,
-                "Unsupported language. Use 'fa', 'en' or 'ar'."
+                translate_error("invalid_language", "fa")
             )
 
         return language
-
-    def get_error_message(self, language, error_code):
-
-        messages = {
-            "fa": {
-                "blog_not_found": "بلاگ مورد نظر پیدا نشد.",
-                "category_not_found": "دسته‌بندی مورد نظر پیدا نشد.",
-                "tag_not_found": "یک یا چند تگ پیدا نشد.",
-                "file_not_found": "فایل مورد نظر پیدا نشد.",
-                "file_unavailable": "ارتباط با سرویس فایل برقرار نشد.",
-                "slug_exists": "بلاگی با این اسلاگ یا مقدار یکتای دیگر وجود دارد.",
-                "invalid_language": "زبان انتخاب‌شده پشتیبانی نمی‌شود.",
-                "internal_error": "خطای داخلی سرور."
-            },
-
-            "en": {
-                "blog_not_found": "Blog not found.",
-                "category_not_found": "Category not found.",
-                "tag_not_found": "One or more tags not found.",
-                "file_not_found": "File not found.",
-                "file_unavailable": "Could not connect to File Service.",
-                "slug_exists": "A blog with this slug or another unique field already exists.",
-                "invalid_language": "Unsupported language.",
-                "internal_error": "Internal server error."
-            },
-
-            "ar": {
-                "blog_not_found": "المدونة غير موجودة.",
-                "category_not_found": "التصنيف غير موجود.",
-                "tag_not_found": "وسم واحد أو أكثر غير موجود.",
-                "file_not_found": "الملف غير موجود.",
-                "file_unavailable": "تعذر الاتصال بخدمة الملفات.",
-                "slug_exists": "توجد مدونة بهذا الرابط أو بقيمة فريدة أخرى.",
-                "invalid_language": "اللغة المحددة غير مدعومة.",
-                "internal_error": "خطأ داخلي في الخادم."
-            }
-        }
-
-        language_messages = messages.get(language, messages["fa"])
-
-        return language_messages.get(
-            error_code,
-            language_messages["internal_error"]
-        )
 
     def slugify(self, text):
         text = (text or "").lower().strip()
@@ -154,18 +110,12 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             if exc.code() == grpc.StatusCode.NOT_FOUND:
                 context.abort(
                     grpc.StatusCode.NOT_FOUND,
-                    self.get_error_message(
-                        language,
-                        "file_not_found"
-                    )
+                    translate_error("file_not_found", language)
                 )
 
             context.abort(
                 grpc.StatusCode.UNAVAILABLE,
-                self.get_error_message(
-                    language,
-                    "file_unavailable"
-                )
+                translate_error("file_unavailable", language)
             )
 
         finally:
@@ -270,10 +220,7 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             if not blog:
                 context.abort(
                     grpc.StatusCode.NOT_FOUND,
-                    self.get_error_message(
-                        language,
-                        "blog_not_found"
-                    )
+                    translate_error("blog_not_found", language)
                 )
 
             response = blog_pb2.BlogResponse(
@@ -327,10 +274,7 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             if not category:
                 context.abort(
                     grpc.StatusCode.NOT_FOUND,
-                    self.get_error_message(
-                        language,
-                        "category_not_found"
-                    )
+                    translate_error("category_not_found", language)
                 )
 
             tag_ids = list(request.tag_ids)
@@ -345,10 +289,7 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             if len(tags) != len(set(tag_ids)):
                 context.abort(
                     grpc.StatusCode.NOT_FOUND,
-                    self.get_error_message(
-                        language,
-                        "tag_not_found"
-                    )
+                    translate_error("tag_not_found", language)
                 )
 
             blog = Blog(
@@ -398,10 +339,7 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             db.rollback()
             context.abort(
                 grpc.StatusCode.ALREADY_EXISTS,
-                self.get_error_message(
-                    language,
-                    "slug_exists"
-                )
+                translate_error("slug_exists", language)
             )
 
         except grpc.RpcError:
@@ -435,10 +373,7 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             if not blog:
                 context.abort(
                     grpc.StatusCode.NOT_FOUND,
-                    self.get_error_message(
-                        language,
-                        "blog_not_found"
-                    )
+                    translate_error("blog_not_found", language)
                 )
 
             new_slug = self.slugify(request.slug)
@@ -488,10 +423,7 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             db.rollback()
             context.abort(
                 grpc.StatusCode.ALREADY_EXISTS,
-                self.get_error_message(
-                    language,
-                    "slug_exists"
-                )
+                translate_error("slug_exists", language)
             )
 
         except grpc.RpcError:
@@ -530,10 +462,7 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             if not blog:
                 context.abort(
                     grpc.StatusCode.NOT_FOUND,
-                    self.get_error_message(
-                        language,
-                        "blog_not_found"
-                    )
+                    translate_error("blog_not_found", language)
                 )
 
             response = blog_pb2.BlogResponse(
@@ -593,4 +522,3 @@ def serve():
 
 if __name__ == "__main__":
     serve()
-
