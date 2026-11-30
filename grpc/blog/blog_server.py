@@ -1,6 +1,9 @@
 
 import sys
 import re
+import json
+
+from pathlib import Path
 from concurrent import futures
 from datetime import datetime, timedelta
 
@@ -11,7 +14,6 @@ from sqlalchemy.exc import IntegrityError
 sys.path.insert(0, r"C:\Users\lotus\project")
 
 from database import SessionLocal
-from common.i18n import translate_error
 
 from tables.user import User
 from tables.blog import Blog
@@ -26,6 +28,50 @@ import blog_pb2
 import blog_pb2_grpc
 
 
+PROJECT_ROOT = Path(r"C:\Users\lotus\project")
+TRANSLATIONS_DIR = PROJECT_ROOT / "translations"
+
+DEFAULT_LANGUAGE = "fa"
+SUPPORTED_LANGUAGES = {"fa", "en", "ar"}
+
+
+def translate_error(key, language=DEFAULT_LANGUAGE):
+
+    language = (language or DEFAULT_LANGUAGE)
+
+    language = (
+        language.strip()
+        .lower()
+        .replace("_", "-")
+        .split("-")[0]
+    )
+
+    if language not in SUPPORTED_LANGUAGES:
+        language = DEFAULT_LANGUAGE
+
+    languages_to_check = [language]
+
+    if language != DEFAULT_LANGUAGE:
+        languages_to_check.append(DEFAULT_LANGUAGE)
+
+    for lang in languages_to_check:
+
+        file_path = TRANSLATIONS_DIR / lang / "errors.json"
+
+        if not file_path.is_file():
+            continue
+
+        with open(file_path, "r", encoding="utf-8") as file:
+            messages = json.load(file)
+
+        message = messages.get(key)
+
+        if message:
+            return message
+
+    return key
+
+
 class BlogService(blog_pb2_grpc.BlogServiceServicer):
 
     def get_language(self, context):
@@ -34,7 +80,7 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
         language = metadata.get("language", "fa")
         language = language.strip().lower()
 
-        if language not in ("fa", "en", "ar"):
+        if language not in SUPPORTED_LANGUAGES:
             context.abort(
                 grpc.StatusCode.INVALID_ARGUMENT,
                 translate_error("invalid_language", "fa")
