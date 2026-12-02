@@ -59,20 +59,36 @@ channel = grpc.insecure_channel("localhost:5053")
 stub = blog_pb2_grpc.BlogServiceStub(channel)
 
 
-SUPPORTED_LANGUAGES = ("fa", "en", "ar")
 DEFAULT_LANGUAGE = "fa"
 TRANSLATIONS_DIR = PROJECT_ROOT / "translations"
 
 
-def translate_error(key, language=DEFAULT_LANGUAGE):
-
+def normalize_language(language):
     language = (language or DEFAULT_LANGUAGE).strip().lower()
-    language = language.replace("_", "-").split("-")[0]
+    return language.replace("_", "-").split("-")[0]
 
-    if language not in SUPPORTED_LANGUAGES:
+
+def get_supported_languages():
+    if not TRANSLATIONS_DIR.is_dir():
+        return set()
+
+    return {
+        folder.name.lower()
+        for folder in TRANSLATIONS_DIR.iterdir()
+        if folder.is_dir()
+        and (folder / "errors.json").is_file()
+    }
+
+
+def translate_error(key, language=DEFAULT_LANGUAGE):
+    language = normalize_language(language)
+    supported_languages = get_supported_languages()
+
+    if language not in supported_languages:
         language = DEFAULT_LANGUAGE
 
     languages_to_check = [language]
+
     if language != DEFAULT_LANGUAGE:
         languages_to_check.append(DEFAULT_LANGUAGE)
 
@@ -88,7 +104,11 @@ def translate_error(key, language=DEFAULT_LANGUAGE):
         except (OSError, json.JSONDecodeError):
             continue
 
+        if not isinstance(messages, dict):
+            continue
+
         message = messages.get(key)
+
         if isinstance(message, str) and message:
             return message
 
@@ -96,10 +116,10 @@ def translate_error(key, language=DEFAULT_LANGUAGE):
 
 
 def get_language(language=None):
+    language = normalize_language(language)
+    supported_languages = get_supported_languages()
 
-    language = (language or DEFAULT_LANGUAGE).strip().lower()
-
-    if language not in SUPPORTED_LANGUAGES:
+    if language not in supported_languages:
         raise HTTPException(
             status_code=400,
             detail=translate_error("invalid_language", DEFAULT_LANGUAGE)
@@ -109,11 +129,11 @@ def get_language(language=None):
 
 
 def get_request_language(request: Request):
+    language = normalize_language(
+        request.headers.get("Language", DEFAULT_LANGUAGE)
+    )
 
-    language = request.headers.get("Language", DEFAULT_LANGUAGE)
-    language = language.strip().lower()
-
-    if language not in SUPPORTED_LANGUAGES:
+    if language not in get_supported_languages():
         return DEFAULT_LANGUAGE
 
     return language
@@ -139,7 +159,6 @@ class UpdateBlogRequest(BaseModel):
 
 
 def get_grpc_metadata(language: str | None):
-
     language = get_language(language)
 
     return (
@@ -148,7 +167,6 @@ def get_grpc_metadata(language: str | None):
 
 
 def handle_grpc_error(exc: RpcError, language="fa"):
-
     code = exc.code()
     details = exc.details()
 
@@ -198,7 +216,6 @@ def handle_grpc_error(exc: RpcError, language="fa"):
 
 
 def convert_blog_response(response):
-
     result = MessageToDict(
         response,
         preserving_proto_field_name=True
@@ -217,7 +234,6 @@ async def validation_exception_handler(
     request: Request,
     exc: RequestValidationError
 ):
-
     language = get_request_language(request)
 
     return JSONResponse(
@@ -233,7 +249,6 @@ async def http_exception_handler(
     request: Request,
     exc: StarletteHTTPException
 ):
-
     language = get_request_language(request)
 
     if exc.status_code == 404 and exc.detail == "Not Found":
@@ -257,7 +272,6 @@ async def http_exception_handler(
 
 @app.get("/scalar", include_in_schema=False)
 def scalar_docs():
-
     return get_scalar_api_reference(
         openapi_url=app.openapi_url,
         title=app.title
@@ -268,7 +282,6 @@ def scalar_docs():
 def get_blogs(
     language: str | None = Header(default=None, alias="Language")
 ):
-
     language = get_language(language)
     metadata = get_grpc_metadata(language)
 
@@ -295,7 +308,6 @@ def get_blog(
     blog_id: int,
     language: str | None = Header(default=None, alias="Language")
 ):
-
     language = get_language(language)
     metadata = get_grpc_metadata(language)
 
@@ -317,7 +329,6 @@ def create_blog(
     data: CreateBlogRequest,
     language: str | None = Header(default=None, alias="Language")
 ):
-
     language = get_language(language)
     metadata = get_grpc_metadata(language)
 
@@ -351,7 +362,6 @@ def update_blog(
     data: UpdateBlogRequest,
     language: str | None = Header(default=None, alias="Language")
 ):
-
     language = get_language(language)
     metadata = get_grpc_metadata(language)
 
@@ -382,7 +392,6 @@ def delete_blog(
     blog_id: int,
     language: str | None = Header(default=None, alias="Language")
 ):
-
     language = get_language(language)
     metadata = get_grpc_metadata(language)
 
