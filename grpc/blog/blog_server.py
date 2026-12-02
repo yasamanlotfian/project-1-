@@ -11,7 +11,15 @@ import grpc
 from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.exc import IntegrityError
 
-sys.path.insert(0, r"C:\Users\lotus\project")
+PROJECT_ROOT = Path(r"C:\Users\lotus\project")
+
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+GRPC_BLOG_DIR = PROJECT_ROOT / "grpc" / "blog"
+
+if str(GRPC_BLOG_DIR) not in sys.path:
+    sys.path.insert(0, str(GRPC_BLOG_DIR))
 
 from database import SessionLocal
 
@@ -28,25 +36,38 @@ import blog_pb2
 import blog_pb2_grpc
 
 
-PROJECT_ROOT = Path(r"C:\Users\lotus\project")
 TRANSLATIONS_DIR = PROJECT_ROOT / "translations"
 
 DEFAULT_LANGUAGE = "fa"
-SUPPORTED_LANGUAGES = {"fa", "en", "ar"}
+
+
+def normalize_language(language):
+
+    language = (language or DEFAULT_LANGUAGE).strip().lower()
+
+    return language.replace("_", "-").split("-")[0]
+
+
+def get_supported_languages():
+
+    if not TRANSLATIONS_DIR.is_dir():
+        return set()
+
+    return {
+        folder.name.lower()
+        for folder in TRANSLATIONS_DIR.iterdir()
+        if folder.is_dir()
+        and (folder / "errors.json").is_file()
+    }
 
 
 def translate_error(key, language=DEFAULT_LANGUAGE):
 
-    language = (language or DEFAULT_LANGUAGE)
+    language = normalize_language(language)
 
-    language = (
-        language.strip()
-        .lower()
-        .replace("_", "-")
-        .split("-")[0]
-    )
+    supported_languages = get_supported_languages()
 
-    if language not in SUPPORTED_LANGUAGES:
+    if language not in supported_languages:
         language = DEFAULT_LANGUAGE
 
     languages_to_check = [language]
@@ -61,13 +82,17 @@ def translate_error(key, language=DEFAULT_LANGUAGE):
         if not file_path.is_file():
             continue
 
-        with open(file_path, "r", encoding="utf-8") as file:
-            messages = json.load(file)
+        try:
+            with open(file_path, "r", encoding="utf-8") as file:
+                messages = json.load(file)
 
-        message = messages.get(key)
+            message = messages.get(key)
 
-        if message:
-            return message
+            if message:
+                return message
+
+        except (OSError, json.JSONDecodeError):
+            continue
 
     return key
 
@@ -75,25 +100,33 @@ def translate_error(key, language=DEFAULT_LANGUAGE):
 class BlogService(blog_pb2_grpc.BlogServiceServicer):
 
     def get_language(self, context):
+
         metadata = dict(context.invocation_metadata())
 
-        language = metadata.get("language", "fa")
-        language = language.strip().lower()
+        language = normalize_language(
+            metadata.get("language", DEFAULT_LANGUAGE)
+        )
 
-        if language not in SUPPORTED_LANGUAGES:
+        supported_languages = get_supported_languages()
+
+        if language not in supported_languages:
+
             context.abort(
                 grpc.StatusCode.INVALID_ARGUMENT,
-                translate_error("invalid_language", "fa")
+                translate_error("invalid_language", DEFAULT_LANGUAGE)
             )
 
         return language
 
     def slugify(self, text):
+
         text = (text or "").lower().strip()
         text = re.sub(r"[^a-z0-9]+", "-", text)
+
         return text.strip("-")
 
     def generate_unique_slug(self, db, slug):
+
         base_slug = self.slugify(slug)
 
         if not base_slug:
@@ -105,18 +138,21 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
         while db.query(Blog).filter(
             Blog.slug == unique_slug
         ).first():
+
             unique_slug = f"{base_slug}-{counter}"
             counter += 1
 
         return unique_slug
 
     def get_photo_path(self, file_id):
+
         if not file_id:
             return ""
 
         client = FileServiceClient("localhost:5055")
 
         try:
+
             file_data = client.get_file(file_id)
 
             photo_path = (
@@ -133,15 +169,18 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             return photo_path
 
         except grpc.RpcError as exc:
+
             print(
                 f"Could not get photo for file_id={file_id}: {exc}"
             )
+
             return ""
 
         finally:
             client.close()
 
     def validate_file(self, file_id, context):
+
         if not file_id:
             return
 
@@ -150,10 +189,13 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
         client = FileServiceClient("localhost:5055")
 
         try:
+
             client.get_file(file_id)
 
         except grpc.RpcError as exc:
+
             if exc.code() == grpc.StatusCode.NOT_FOUND:
+
                 context.abort(
                     grpc.StatusCode.NOT_FOUND,
                     translate_error("file_not_found", language)
@@ -170,10 +212,12 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
     def add_category_and_tags(self, blog_response, blog):
 
         if blog.category:
+
             blog_response.category.id = blog.category.id
             blog_response.category.name = blog.category.name
 
         for tag in blog.tags:
+
             tag_response = blog_response.tags.add()
             tag_response.id = tag.id
             tag_response.name = tag.name
@@ -181,14 +225,17 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
         return blog_response
 
     def GetBlogs(self, request, context):
+
         print("GetBlogs request received by gRPC server")
 
         language = self.get_language(context)
+
         print(f"Selected language: {language}")
 
         db: Session = SessionLocal()
 
         try:
+
             blogs = (
                 db.query(Blog)
                 .options(
@@ -200,21 +247,25 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             )
 
             response = blog_pb2.BlogList()
+
             now = datetime.now()
 
             for blog in blogs:
+
                 last_view = blog.last_view_at
 
                 if (
                     last_view is None
                     or now - last_view >= timedelta(minutes=1)
                 ):
+
                     blog.view_num = (blog.view_num or 0) + 1
                     blog.last_view_at = now
 
             db.commit()
 
             for blog in blogs:
+
                 blog_response = response.blogs.add(
                     id=blog.id,
                     title=blog.title,
@@ -235,6 +286,7 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             return response
 
         except Exception:
+
             db.rollback()
             raise
 
@@ -242,14 +294,17 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             db.close()
 
     def GetBlog(self, request, context):
+
         print("GetBlog request received by gRPC server")
 
         language = self.get_language(context)
+
         print(f"Selected language: {language}")
 
         db: Session = SessionLocal()
 
         try:
+
             blog = (
                 db.query(Blog)
                 .options(
@@ -264,6 +319,7 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             )
 
             if not blog:
+
                 context.abort(
                     grpc.StatusCode.NOT_FOUND,
                     translate_error("blog_not_found", language)
@@ -284,10 +340,12 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             return self.add_category_and_tags(response, blog)
 
         except grpc.RpcError:
+
             db.rollback()
             raise
 
         except Exception:
+
             db.rollback()
             raise
 
@@ -295,9 +353,11 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             db.close()
 
     def CreateBlog(self, request, context):
+
         print("CreateBlog request received by gRPC server")
 
         language = self.get_language(context)
+
         print(f"Selected language: {language}")
 
         if request.file_id:
@@ -306,6 +366,7 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
         db: Session = SessionLocal()
 
         try:
+
             input_slug = request.slug or request.title
 
             unique_slug = self.generate_unique_slug(
@@ -318,6 +379,7 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             ).first()
 
             if not category:
+
                 context.abort(
                     grpc.StatusCode.NOT_FOUND,
                     translate_error("category_not_found", language)
@@ -333,6 +395,7 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             )
 
             if len(tags) != len(set(tag_ids)):
+
                 context.abort(
                     grpc.StatusCode.NOT_FOUND,
                     translate_error("tag_not_found", language)
@@ -382,17 +445,21 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             return self.add_category_and_tags(response, blog)
 
         except IntegrityError:
+
             db.rollback()
+
             context.abort(
                 grpc.StatusCode.ALREADY_EXISTS,
                 translate_error("slug_exists", language)
             )
 
         except grpc.RpcError:
+
             db.rollback()
             raise
 
         except Exception:
+
             db.rollback()
             raise
 
@@ -400,9 +467,11 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             db.close()
 
     def UpdateBlog(self, request, context):
+
         print("UpdateBlog request received by gRPC server")
 
         language = self.get_language(context)
+
         print(f"Selected language: {language}")
 
         if request.file_id:
@@ -411,12 +480,14 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
         db: Session = SessionLocal()
 
         try:
+
             blog = db.query(Blog).filter(
                 Blog.id == request.blog_id,
                 Blog.language == language
             ).first()
 
             if not blog:
+
                 context.abort(
                     grpc.StatusCode.NOT_FOUND,
                     translate_error("blog_not_found", language)
@@ -425,10 +496,12 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             new_slug = self.slugify(request.slug)
 
             if new_slug and new_slug != blog.slug:
+
                 new_slug = self.generate_unique_slug(
                     db,
                     new_slug
                 )
+
                 blog.slug = new_slug
 
             blog.title = request.title
@@ -466,17 +539,21 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             return self.add_category_and_tags(response, blog)
 
         except IntegrityError:
+
             db.rollback()
+
             context.abort(
                 grpc.StatusCode.ALREADY_EXISTS,
                 translate_error("slug_exists", language)
             )
 
         except grpc.RpcError:
+
             db.rollback()
             raise
 
         except Exception:
+
             db.rollback()
             raise
 
@@ -484,14 +561,17 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             db.close()
 
     def DeleteBlog(self, request, context):
+
         print("DeleteBlog request received by gRPC server")
 
         language = self.get_language(context)
+
         print(f"Selected language: {language}")
 
         db: Session = SessionLocal()
 
         try:
+
             blog = (
                 db.query(Blog)
                 .options(
@@ -506,6 +586,7 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             )
 
             if not blog:
+
                 context.abort(
                     grpc.StatusCode.NOT_FOUND,
                     translate_error("blog_not_found", language)
@@ -531,10 +612,12 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             return response
 
         except grpc.RpcError:
+
             db.rollback()
             raise
 
         except Exception:
+
             db.rollback()
             raise
 
@@ -543,6 +626,7 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
 
 
 def serve():
+
     server = grpc.server(
         futures.ThreadPoolExecutor(max_workers=10)
     )
@@ -557,7 +641,13 @@ def serve():
         raise RuntimeError("Could not bind to port 5053")
 
     server.start()
+
     print("Blog gRPC Server running on port 5053")
+
+    print(
+        f"Supported languages: "
+        f"{sorted(get_supported_languages())}"
+    )
 
     try:
         server.wait_for_termination()
