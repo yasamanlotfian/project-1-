@@ -1,0 +1,17 @@
+{
+    "blog_not_found": "Blog not found.",
+    "category_not_found": "Category not found.",
+    "tag_not_found": "One or more tags were not found.",
+    "file_not_found": "File not found.",
+    "file_unavailable": "Could not connect to the File Service.",
+    "slug_exists": "A blog with this slug or another unique field value already exists.",
+    "invalid_language": "The selected language is not supported.",
+    "internal_error": "An internal server error occurred.",
+    "not_found": "The requested item was not found.",
+    "unauthorized": "Authentication is required to perform this operation.",
+    "forbidden": "You are not allowed to perform this operation.",
+    "invalid_request": "The submitted information is invalid.",
+    "already_exists": "This item already exists.",
+    "service_unavailable": "The requested service is unavailable.",
+    "gateway_error": "An error occurred while communicating with the service."
+}
