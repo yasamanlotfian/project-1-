@@ -1,0 +1,18 @@
+
+{
+    "blog_not_found": "Blog introuvable.",
+    "category_not_found": "Catégorie introuvable.",
+    "tag_not_found": "Un ou plusieurs tags sont introuvables.",
+    "file_not_found": "Fichier introuvable.",
+    "file_unavailable": "Le service de fichiers est indisponible.",
+    "slug_exists": "Un blog avec ce slug existe déjà.",
+    "invalid_language": "La langue sélectionnée n'est pas prise en charge.",
+    "internal_error": "Une erreur interne du serveur s'est produite.",
+    "not_found": "L'élément demandé est introuvable.",
+    "unauthorized": "Authentification requise.",
+    "forbidden": "Accès interdit.",
+    "invalid_request": "Requête invalide.",
+    "already_exists": "Cet élément existe déjà.",
+    "service_unavailable": "Le service est temporairement indisponible.",
+    "gateway_error": "Une erreur de passerelle s'est produite."
+}
