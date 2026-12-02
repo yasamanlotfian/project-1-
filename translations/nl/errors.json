@@ -1,0 +1,18 @@
+
+{
+    "blog_not_found": "De blog is niet gevonden.",
+    "category_not_found": "De categorie is niet gevonden.",
+    "tag_not_found": "Een of meer tags zijn niet gevonden.",
+    "file_not_found": "Het bestand is niet gevonden.",
+    "file_unavailable": "Kan geen verbinding maken met de bestandsservice.",
+    "slug_exists": "Er bestaat al een blog met deze slug of een andere unieke waarde.",
+    "invalid_language": "De geselecteerde taal wordt niet ondersteund.",
+    "internal_error": "Er is een interne serverfout opgetreden.",
+    "not_found": "Het gevraagde item is niet gevonden.",
+    "unauthorized": "Authenticatie is vereist om deze bewerking uit te voeren.",
+    "forbidden": "U hebt geen toestemming om deze bewerking uit te voeren.",
+    "invalid_request": "De verzonden gegevens zijn ongeldig.",
+    "already_exists": "Dit item is al geregistreerd.",
+    "service_unavailable": "De gevraagde service is niet beschikbaar.",
+    "gateway_error": "Er is een fout opgetreden bij de communicatie met de service."
+}
