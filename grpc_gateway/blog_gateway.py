@@ -222,6 +222,12 @@ def convert_blog_response(response):
     )
 
     result.setdefault("view_num", 0)
+    result.setdefault("daily_views", 0)
+    result.setdefault("yesterday_views", 0)
+    result.setdefault("weekly_views", 0)
+    result.setdefault("last_week_views", 0)
+    result.setdefault("yearly_views", 0)
+    result.setdefault("last_year_views", 0)
     result.setdefault("path_photo", "")
     result.setdefault("category", None)
     result.setdefault("tags", [])
