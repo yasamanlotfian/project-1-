@@ -69,6 +69,42 @@ class Blog(Base):
         nullable=True,
     )
 
+    daily_views = Column(
+        Integer,
+        default=0,
+        nullable=False,
+    )
+
+    yesterday_views = Column(
+        Integer,
+        default=0,
+        nullable=False,
+    )
+
+    weekly_views = Column(
+        Integer,
+        default=0,
+        nullable=False,
+    )
+
+    last_week_views = Column(
+        Integer,
+        default=0,
+        nullable=False,
+    )
+
+    yearly_views = Column(
+        Integer,
+        default=0,
+        nullable=False,
+    )
+
+    last_year_views = Column(
+        Integer,
+        default=0,
+        nullable=False,
+    )
+
     user_id = Column(
         Integer,
         nullable=False,
@@ -82,10 +118,10 @@ class Blog(Base):
     )
 
     language = Column(
-    String(2),
-    nullable=True,
-    index=True,
-)
+        String(2),
+        nullable=True,
+        index=True,
+    )
 
     updated_at = Column(
         DateTime(timezone=True),
@@ -97,4 +133,10 @@ class Blog(Base):
         "Tag",
         secondary="blog_tag",
         back_populates="blogs",
+    )
+
+    views = relationship(
+        "BlogView",
+        back_populates="blog",
+        cascade="all, delete-orphan",
     )
