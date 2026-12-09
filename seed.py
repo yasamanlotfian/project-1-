@@ -5,6 +5,7 @@ from passlib.context import CryptContext
 
 from tables.user import User
 from tables.blog import Blog
+from tables.blog_view import BlogView
 from tables.gallery import Gallery
 from tables.comment import Comment
 from tables.tag import Tag
