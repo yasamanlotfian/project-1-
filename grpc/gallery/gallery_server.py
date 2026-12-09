@@ -1,21 +1,34 @@
 
 import sys
 import traceback
+from pathlib import Path
 from concurrent import futures
 
+PROJECT_ROOT = Path(r"C:\Users\lotus\project")
+
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+GRPC_GALLERY_DIR = PROJECT_ROOT / "grpc" / "gallery"
+
+if str(GRPC_GALLERY_DIR) not in sys.path:
+    sys.path.insert(0, str(GRPC_GALLERY_DIR))
+
 import grpc
+
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import configure_mappers
-
-sys.path.insert(0, r"C:\Users\lotus\project")
-sys.path.insert(0, r"C:\Users\lotus\project\grpc\gallery")
 
 from database import SessionLocal
 
 import tables
+
+from tables.blog import Blog
+from tables.blog_view import BlogView
+from tables.gallery import Gallery
+
 configure_mappers()
 
-from tables.gallery import Gallery
 from service.file_service import FileServiceClient
 
 import gallery_pb2
@@ -23,7 +36,6 @@ import gallery_pb2_grpc
 
 
 class GalleryService(gallery_pb2_grpc.GalleryServiceServicer):
-
 
     def get_file_info(self, file_id, context):
 
@@ -81,8 +93,6 @@ class GalleryService(gallery_pb2_grpc.GalleryServiceServicer):
                 "Title cannot be empty",
             )
 
- 
-
     def GetGalleries(self, request, context):
 
         print("GetGalleries request received")
@@ -127,8 +137,6 @@ class GalleryService(gallery_pb2_grpc.GalleryServiceServicer):
 
         return response
 
-
-
     def GetGallery(self, request, context):
 
         print("GetGallery request received")
@@ -161,7 +169,6 @@ class GalleryService(gallery_pb2_grpc.GalleryServiceServicer):
             )
 
         return self.make_gallery_response(gallery, context)
-
 
     def CreateGallery(self, request, context):
 
@@ -210,8 +217,6 @@ class GalleryService(gallery_pb2_grpc.GalleryServiceServicer):
             db.close()
 
         return self.make_gallery_response(gallery, context)
-
- 
 
     def UpdateGallery(self, request, context):
 
@@ -281,7 +286,6 @@ class GalleryService(gallery_pb2_grpc.GalleryServiceServicer):
 
         return self.make_gallery_response(gallery, context)
 
-
     def DeleteGallery(self, request, context):
 
         print("DeleteGallery request received")
@@ -340,7 +344,6 @@ class GalleryService(gallery_pb2_grpc.GalleryServiceServicer):
             )
 
         return response
-
 
     def GetGalleryByFileId(self, request, context):
 
