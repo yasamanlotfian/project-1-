@@ -5,7 +5,7 @@ import json
 
 from pathlib import Path
 from concurrent import futures
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import grpc
 from sqlalchemy.orm import Session, selectinload
@@ -25,6 +25,7 @@ from database import SessionLocal
 
 from tables.user import User
 from tables.blog import Blog
+from tables.blog_view import BlogView
 from tables.category import Category
 from tables.file import File
 from tables.tag import Tag
@@ -83,6 +84,7 @@ def translate_error(key, language=DEFAULT_LANGUAGE):
             continue
 
         try:
+
             with open(file_path, "r", encoding="utf-8") as file:
                 messages = json.load(file)
 
@@ -117,6 +119,150 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             )
 
         return language
+
+    def utc_now(self):
+
+        return datetime.now(timezone.utc)
+
+    def count_views(self, db, blog_id, start_date, end_date):
+
+        return (
+            db.query(BlogView)
+            .filter(
+                BlogView.blog_id == blog_id,
+                BlogView.viewed_at >= start_date,
+                BlogView.viewed_at < end_date
+            )
+            .count()
+        )
+
+    def get_view_periods(self, now):
+
+        today = now.date()
+
+        today_start = datetime.combine(
+            today,
+            datetime.min.time(),
+            tzinfo=timezone.utc
+        )
+
+        tomorrow_start = today_start + timedelta(days=1)
+        yesterday_start = today_start - timedelta(days=1)
+
+        # هفته از شنبه تا جمعه
+
+        days_since_saturday = (today.weekday() + 2) % 7
+
+        week_start = today_start - timedelta(
+            days=days_since_saturday
+        )
+
+        last_week_start = week_start - timedelta(days=7)
+
+        # سال میلادی
+
+        year_start = datetime(
+            today.year,
+            1,
+            1,
+            tzinfo=timezone.utc
+        )
+
+        last_year_start = datetime(
+            today.year - 1,
+            1,
+            1,
+            tzinfo=timezone.utc
+        )
+
+        return {
+            "today_start": today_start,
+            "tomorrow_start": tomorrow_start,
+            "yesterday_start": yesterday_start,
+            "week_start": week_start,
+            "last_week_start": last_week_start,
+            "year_start": year_start,
+            "last_year_start": last_year_start,
+            "now": now
+        }
+
+    def get_blog_view_stats(self, db, blog, now):
+
+        periods = self.get_view_periods(now)
+
+        blog.daily_views = self.count_views(
+            db,
+            blog.id,
+            periods["today_start"],
+            periods["tomorrow_start"]
+        )
+
+        blog.yesterday_views = self.count_views(
+            db,
+            blog.id,
+            periods["yesterday_start"],
+            periods["today_start"]
+        )
+
+        blog.weekly_views = self.count_views(
+            db,
+            blog.id,
+            periods["week_start"],
+            now + timedelta(microseconds=1)
+        )
+
+        blog.last_week_views = self.count_views(
+            db,
+            blog.id,
+            periods["last_week_start"],
+            periods["week_start"]
+        )
+
+        blog.yearly_views = self.count_views(
+            db,
+            blog.id,
+            periods["year_start"],
+            now + timedelta(microseconds=1)
+        )
+
+        blog.last_year_views = self.count_views(
+            db,
+            blog.id,
+            periods["last_year_start"],
+            periods["year_start"]
+        )
+
+        return blog
+
+    def fill_blog_response(self, blog_response, blog):
+
+        blog_response.id = blog.id
+        blog_response.title = blog.title
+        blog_response.file_id = blog.file_id or 0
+        blog_response.slug = blog.slug or ""
+        blog_response.description = blog.description or ""
+        blog_response.content = blog.content or ""
+        blog_response.user_id = blog.user_id or 0
+
+        blog_response.view_num = blog.view_num or 0
+
+        blog_response.daily_views = blog.daily_views or 0
+        blog_response.yesterday_views = blog.yesterday_views or 0
+        blog_response.weekly_views = blog.weekly_views or 0
+        blog_response.last_week_views = blog.last_week_views or 0
+        blog_response.yearly_views = blog.yearly_views or 0
+        blog_response.last_year_views = blog.last_year_views or 0
+
+        blog_response.path_photo = self.get_photo_path(
+            blog.file_id
+        )
+
+        self.add_category_and_tags(
+            blog_response,
+            blog
+        )
+
+        return blog_response
 
     def slugify(self, text):
 
@@ -248,37 +394,19 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
 
             response = blog_pb2.BlogList()
 
-            now = datetime.now()
+            now = self.utc_now()
 
             for blog in blogs:
 
-                last_view = blog.last_view_at
-
-                if (
-                    last_view is None
-                    or now - last_view >= timedelta(minutes=1)
-                ):
-
-                    blog.view_num = (blog.view_num or 0) + 1
-                    blog.last_view_at = now
-
-            db.commit()
-
-            for blog in blogs:
-
-                blog_response = response.blogs.add(
-                    id=blog.id,
-                    title=blog.title,
-                    file_id=blog.file_id or 0,
-                    slug=blog.slug or "",
-                    description=blog.description or "",
-                    content=blog.content or "",
-                    user_id=blog.user_id or 0,
-                    view_num=blog.view_num or 0,
-                    path_photo=self.get_photo_path(blog.file_id)
+                self.get_blog_view_stats(
+                    db,
+                    blog,
+                    now
                 )
 
-                self.add_category_and_tags(
+                blog_response = response.blogs.add()
+
+                self.fill_blog_response(
                     blog_response,
                     blog
                 )
@@ -325,19 +453,43 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
                     translate_error("blog_not_found", language)
                 )
 
-            response = blog_pb2.BlogResponse(
-                id=blog.id,
-                title=blog.title,
-                slug=blog.slug or "",
-                description=blog.description or "",
-                content=blog.content or "",
-                file_id=blog.file_id or 0,
-                user_id=blog.user_id or 0,
-                view_num=blog.view_num or 0,
-                path_photo=self.get_photo_path(blog.file_id)
+            now = self.utc_now()
+
+            # ثبت بازدید جدید
+
+            blog_view = BlogView(
+                blog_id=blog.id,
+                viewed_at=now
             )
 
-            return self.add_category_and_tags(response, blog)
+            db.add(blog_view)
+
+            # افزایش تعداد کل بازدید
+
+            blog.view_num = (blog.view_num or 0) + 1
+            blog.last_view_at = now
+
+            # ثبت بازدید قبل از محاسبه آمار
+
+            db.flush()
+
+            self.get_blog_view_stats(
+                db,
+                blog,
+                now
+            )
+
+            db.commit()
+            db.refresh(blog)
+
+            response = blog_pb2.BlogResponse()
+
+            self.fill_blog_response(
+                response,
+                blog
+            )
+
+            return response
 
         except grpc.RpcError:
 
@@ -430,19 +582,14 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
                 .first()
             )
 
-            response = blog_pb2.BlogResponse(
-                id=blog.id,
-                title=blog.title,
-                slug=blog.slug or "",
-                description=blog.description or "",
-                content=blog.content or "",
-                file_id=blog.file_id or 0,
-                user_id=blog.user_id or 0,
-                view_num=blog.view_num or 0,
-                path_photo=self.get_photo_path(blog.file_id)
+            response = blog_pb2.BlogResponse()
+
+            self.fill_blog_response(
+                response,
+                blog
             )
 
-            return self.add_category_and_tags(response, blog)
+            return response
 
         except IntegrityError:
 
@@ -524,19 +671,14 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
                 .first()
             )
 
-            response = blog_pb2.BlogResponse(
-                id=blog.id,
-                title=blog.title,
-                slug=blog.slug or "",
-                description=blog.description or "",
-                content=blog.content or "",
-                file_id=blog.file_id or 0,
-                user_id=blog.user_id or 0,
-                view_num=blog.view_num or 0,
-                path_photo=self.get_photo_path(blog.file_id)
+            response = blog_pb2.BlogResponse()
+
+            self.fill_blog_response(
+                response,
+                blog
             )
 
-            return self.add_category_and_tags(response, blog)
+            return response
 
         except IntegrityError:
 
@@ -592,19 +734,12 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
                     translate_error("blog_not_found", language)
                 )
 
-            response = blog_pb2.BlogResponse(
-                id=blog.id,
-                title=blog.title,
-                slug=blog.slug or "",
-                description=blog.description or "",
-                content=blog.content or "",
-                file_id=blog.file_id or 0,
-                user_id=blog.user_id or 0,
-                view_num=blog.view_num or 0,
-                path_photo=self.get_photo_path(blog.file_id)
-            )
+            response = blog_pb2.BlogResponse()
 
-            self.add_category_and_tags(response, blog)
+            self.fill_blog_response(
+                response,
+                blog
+            )
 
             db.delete(blog)
             db.commit()

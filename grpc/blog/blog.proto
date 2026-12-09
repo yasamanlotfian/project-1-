@@ -24,7 +24,7 @@ message CreateBlogRequest {
     string content = 4;
     int32 user_id = 5;
     int32 file_id = 6;
-      int32 category_id = 7;
+    int32 category_id = 7;
     repeated int32 tag_ids = 8;
 }
 
@@ -64,6 +64,14 @@ message BlogResponse {
 
     Category category = 10;
     repeated Tag tags = 11;
+
+    int32 daily_views = 12;
+    int32 weekly_views = 13;
+    int32 yearly_views = 14;
+
+    int32 yesterday_views = 15;
+    int32 last_week_views = 16;
+    int32 last_year_views = 17;
 }
 
 message BlogList {
