@@ -27,6 +27,7 @@ from database import SessionLocal
 
 from tables.user import User
 from tables.blog import Blog
+from tables.blog_view import BlogView
 from tables.category import Category
 from tables.file import File
 from tables.tag import Tag
