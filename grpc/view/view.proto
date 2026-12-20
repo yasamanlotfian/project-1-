@@ -1,0 +1,132 @@
+
+syntax = "proto3";
+
+package view;
+
+service ViewService {
+
+ 
+    rpc GetDailyViews (ViewRequest)
+        returns (ViewResponse);
+
+  
+    rpc GetWeeklyViews (ViewRequest)
+        returns (ViewResponse);
+
+    rpc GetYearlyViews (ViewRequest)
+        returns (ViewResponse);
+
+    rpc GetBlogsStatistics (BlogsStatisticsRequest)
+        returns (BlogsStatisticsResponse);
+}
+
+
+
+message ViewRequest {
+
+    int32 blog_id = 1;
+
+    string start_date = 2;
+
+    string end_date = 3;
+
+    string language = 4;
+}
+
+
+
+
+message ViewResponse {
+
+    int32 total_views = 1;
+
+    int32 highest_views = 2;
+
+    int32 lowest_views = 3;
+
+    double average_view = 4;
+
+    repeated ViewItem items = 5;
+}
+
+
+
+message ViewItem {
+
+    string date = 1;
+
+    string end_date = 2;
+
+    string weekday = 3;
+
+    int32 views = 4;
+}
+
+
+message BlogsStatisticsRequest {
+
+    string start_date = 1;
+
+    string end_date = 2;
+
+    string language = 3;
+}
+
+
+message BlogsStatisticsResponse {
+
+
+    int32 total_views = 1;
+
+    int32 total_blogs = 2;
+
+
+    double average_views = 3;
+
+
+    BlogStatisticsItem most_viewed_blog = 4;
+
+    BlogStatisticsItem least_viewed_blog = 5;
+
+
+    int32 highest_views = 6;
+
+  
+    int32 lowest_views = 7;
+
+
+    repeated BlogStatisticsItem blogs = 8;
+}
+
+
+
+message BlogDailyStatistics {
+    string date = 1;
+    string weekday = 2;
+    int32 total_views = 3;
+}
+
+
+
+message BlogStatisticsItem {
+
+    int32 blog_id = 1;
+
+    string title = 2;
+
+    string language = 3;
+
+
+    int32 total_views = 4;
+
+
+    int32 daily_views = 5;
+
+
+    int32 weekly_views = 6;
+
+
+    int32 yearly_views = 7;
+
+      repeated BlogDailyStatistics daily_statistics = 8;
+}
