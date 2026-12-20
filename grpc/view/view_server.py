@@ -3,11 +3,10 @@ from pathlib import Path
 import sys
 
 from concurrent import futures
-from datetime import datetime, time, timedelta
+from datetime import datetime, date, time, timedelta
 from collections import defaultdict
 
 import grpc
-import jdatetime
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -35,15 +34,14 @@ WEEKDAYS = [
 
 class ViewServer(view_pb2_grpc.ViewServiceServicer):
 
-    def jalali_to_gregorian(self, value):
+    # دریافت تاریخ میلادی
+    def parse_gregorian_date(self, value):
         try:
-            year, month, day = map(int, value.split("-"))
-            return jdatetime.date(year, month, day).togregorian()
-        except (ValueError, TypeError):
-            raise ValueError("Invalid Jalali date. Format: YYYY-MM-DD")
-
-    def gregorian_to_jalali(self, value):
-        return jdatetime.date.fromgregorian(date=value)
+            return date.fromisoformat(value.strip())
+        except (ValueError, TypeError, AttributeError):
+            raise ValueError(
+                "Invalid Gregorian date. Format: YYYY-MM-DD"
+            )
 
     def validate_request(self, request, context):
 
@@ -55,19 +53,33 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
 
         try:
             start_date = (
-                self.jalali_to_gregorian(request.start_date)
+                self.parse_gregorian_date(request.start_date)
                 if request.start_date else None
             )
 
             end_date = (
-                self.jalali_to_gregorian(request.end_date)
+                self.parse_gregorian_date(request.end_date)
                 if request.end_date else None
             )
+
+            today = datetime.utcnow().date()
 
             if start_date and end_date and start_date > end_date:
                 context.abort(
                     grpc.StatusCode.INVALID_ARGUMENT,
                     "start_date cannot be greater than end_date"
+                )
+
+            if start_date and start_date > today:
+                context.abort(
+                    grpc.StatusCode.INVALID_ARGUMENT,
+                    "start_date cannot be in the future"
+                )
+
+            if end_date and end_date > today:
+                context.abort(
+                    grpc.StatusCode.INVALID_ARGUMENT,
+                    "end_date cannot be in the future"
                 )
 
             return start_date, end_date
@@ -113,13 +125,12 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
 
         return query.all()
 
-    # فقط یک بازدید برای هر بلاگ در هر روز محاسبه می‌شود
+    # فقط یک بازدید برای هر بلاگ در هر روز
     def unique_daily_views(self, views):
 
         unique_views = {}
 
         for view in views:
-
             key = (
                 view.blog_id,
                 view.viewed_at.date()
@@ -156,6 +167,7 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
                 views=item["views"]
             )
 
+    # شروع هفته شنبه
     def get_week_offset(self, gregorian_date):
         return (gregorian_date.weekday() + 2) % 7
 
@@ -177,16 +189,13 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
             counts = defaultdict(int)
 
             for view in views:
-                jalali_date = self.gregorian_to_jalali(
-                    view.viewed_at.date()
-                )
-                counts[jalali_date] += 1
+                gregorian_date = view.viewed_at.date()
+                counts[gregorian_date] += 1
 
             if start_date and end_date:
-                current = self.gregorian_to_jalali(start_date)
-                last = self.gregorian_to_jalali(end_date)
+                current = start_date
 
-                while current <= last:
+                while current <= end_date:
                     counts[current] += 0
                     current += timedelta(days=1)
 
@@ -196,9 +205,7 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
 
             for day, count in counts.items():
 
-                weekday_index = self.get_week_offset(
-                    day.togregorian()
-                )
+                weekday_index = self.get_week_offset(day)
 
                 results.append({
                     "date": day.strftime("%Y-%m-%d"),
@@ -237,26 +244,19 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
 
                 gregorian_date = view.viewed_at.date()
 
-                jalali_date = self.gregorian_to_jalali(
-                    gregorian_date
-                )
-
                 offset = self.get_week_offset(gregorian_date)
 
-                week_start = jalali_date - timedelta(days=offset)
+                week_start = gregorian_date - timedelta(days=offset)
 
                 counts[week_start] += 1
 
             if start_date and end_date:
 
-                current = self.gregorian_to_jalali(start_date)
-                last = self.gregorian_to_jalali(end_date)
+                current = start_date
 
-                while current <= last:
+                while current <= end_date:
 
-                    offset = self.get_week_offset(
-                        current.togregorian()
-                    )
+                    offset = self.get_week_offset(current)
 
                     week_start = current - timedelta(days=offset)
 
@@ -307,21 +307,14 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
 
             for view in views:
 
-                jalali_date = self.gregorian_to_jalali(
-                    view.viewed_at.date()
-                )
+                gregorian_date = view.viewed_at.date()
 
-                counts[jalali_date.year] += 1
+                counts[gregorian_date.year] += 1
 
             if start_date and end_date:
 
-                first_year = self.gregorian_to_jalali(
-                    start_date
-                ).year
-
-                last_year = self.gregorian_to_jalali(
-                    end_date
-                ).year
+                first_year = start_date.year
+                last_year = end_date.year
 
                 for year in range(first_year, last_year + 1):
                     counts[year] += 0
@@ -332,12 +325,9 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
 
             for year, count in counts.items():
 
-                year_start = jdatetime.date(year, 1, 1)
+                year_start = date(year, 1, 1)
 
-                year_end = (
-                    jdatetime.date(year + 1, 1, 1)
-                    - timedelta(days=1)
-                )
+                year_end = date(year, 12, 31)
 
                 results.append({
                     "date": year_start.strftime("%Y-%m-%d"),
@@ -360,24 +350,12 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
         db = SessionLocal()
 
         try:
-            try:
-                start_date = (
-                    self.jalali_to_gregorian(request.start_date)
-                    if request.start_date else None
-                )
+            start_date, end_date = self.validate_request(
+                request, context
+            )
 
-                end_date = (
-                    self.jalali_to_gregorian(request.end_date)
-                    if request.end_date else None
-                )
+            today = datetime.utcnow().date()
 
-            except ValueError as error:
-                context.abort(
-                    grpc.StatusCode.INVALID_ARGUMENT,
-                    str(error)
-                )
-
-            today = datetime.now().date()
             anchor_date = end_date or today
 
             if start_date and start_date > anchor_date:
@@ -386,29 +364,13 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
                     "start_date cannot be greater than end_date"
                 )
 
-            if anchor_date > today:
-                context.abort(
-                    grpc.StatusCode.INVALID_ARGUMENT,
-                    "end_date cannot be in the future"
-                )
-
-            anchor_jalali = self.gregorian_to_jalali(
-                anchor_date
-            )
-
             week_offset = self.get_week_offset(anchor_date)
 
-            week_start_jalali = (
-                anchor_jalali - timedelta(days=week_offset)
+            week_start = anchor_date - timedelta(
+                days=week_offset
             )
 
-            week_start = week_start_jalali.togregorian()
-
-            year_start = jdatetime.date(
-                anchor_jalali.year,
-                1,
-                1
-            ).togregorian()
+            year_start = date(anchor_date.year, 1, 1)
 
             blogs_query = db.query(Blog)
 
@@ -505,16 +467,10 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
 
                 while current <= anchor_date:
 
-                    jalali_day = self.gregorian_to_jalali(
-                        current
-                    )
-
-                    weekday_index = self.get_week_offset(
-                        current
-                    )
+                    weekday_index = self.get_week_offset(current)
 
                     item.daily_statistics.add(
-                        date=jalali_day.strftime("%Y-%m-%d"),
+                        date=current.strftime("%Y-%m-%d"),
                         weekday=WEEKDAYS[weekday_index],
                         total_views=blog_daily_counts.get(
                             current, 0
@@ -584,16 +540,10 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
 
             while current <= anchor_date:
 
-                jalali_day = self.gregorian_to_jalali(
-                    current
-                )
-
-                weekday_index = self.get_week_offset(
-                    current
-                )
+                weekday_index = self.get_week_offset(current)
 
                 response.daily_statistics.add(
-                    date=jalali_day.strftime("%Y-%m-%d"),
+                    date=current.strftime("%Y-%m-%d"),
                     weekday=WEEKDAYS[weekday_index],
                     total_views=daily_counts.get(current, 0)
                 )

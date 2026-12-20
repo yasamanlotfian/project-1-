@@ -96,6 +96,8 @@ message BlogsStatisticsResponse {
 
 
     repeated BlogStatisticsItem blogs = 8;
+    
+    repeated BlogDailyStatistics daily_statistics = 9;
 }
 
 
