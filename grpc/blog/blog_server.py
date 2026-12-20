@@ -43,14 +43,11 @@ DEFAULT_LANGUAGE = "fa"
 
 
 def normalize_language(language):
-
     language = (language or DEFAULT_LANGUAGE).strip().lower()
-
     return language.replace("_", "-").split("-")[0]
 
 
 def get_supported_languages():
-
     if not TRANSLATIONS_DIR.is_dir():
         return set()
 
@@ -63,7 +60,6 @@ def get_supported_languages():
 
 
 def translate_error(key, language=DEFAULT_LANGUAGE):
-
     language = normalize_language(language)
 
     supported_languages = get_supported_languages()
@@ -77,14 +73,12 @@ def translate_error(key, language=DEFAULT_LANGUAGE):
         languages_to_check.append(DEFAULT_LANGUAGE)
 
     for lang in languages_to_check:
-
         file_path = TRANSLATIONS_DIR / lang / "errors.json"
 
         if not file_path.is_file():
             continue
 
         try:
-
             with open(file_path, "r", encoding="utf-8") as file:
                 messages = json.load(file)
 
@@ -102,7 +96,6 @@ def translate_error(key, language=DEFAULT_LANGUAGE):
 class BlogService(blog_pb2_grpc.BlogServiceServicer):
 
     def get_language(self, context):
-
         metadata = dict(context.invocation_metadata())
 
         language = normalize_language(
@@ -112,7 +105,6 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
         supported_languages = get_supported_languages()
 
         if language not in supported_languages:
-
             context.abort(
                 grpc.StatusCode.INVALID_ARGUMENT,
                 translate_error("invalid_language", DEFAULT_LANGUAGE)
@@ -121,11 +113,9 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
         return language
 
     def utc_now(self):
-
         return datetime.now(timezone.utc)
 
     def count_views(self, db, blog_id, start_date, end_date):
-
         return (
             db.query(BlogView)
             .filter(
@@ -137,7 +127,6 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
         )
 
     def get_view_periods(self, now):
-
         today = now.date()
 
         today_start = datetime.combine(
@@ -150,7 +139,6 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
         yesterday_start = today_start - timedelta(days=1)
 
         # هفته از شنبه تا جمعه
-
         days_since_saturday = (today.weekday() + 2) % 7
 
         week_start = today_start - timedelta(
@@ -160,7 +148,6 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
         last_week_start = week_start - timedelta(days=7)
 
         # سال میلادی
-
         year_start = datetime(
             today.year,
             1,
@@ -187,7 +174,6 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
         }
 
     def get_blog_view_stats(self, db, blog, now):
-
         periods = self.get_view_periods(now)
 
         blog.daily_views = self.count_views(
@@ -235,7 +221,6 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
         return blog
 
     def fill_blog_response(self, blog_response, blog):
-
         blog_response.id = blog.id
         blog_response.title = blog.title
         blog_response.file_id = blog.file_id or 0
@@ -265,14 +250,11 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
         return blog_response
 
     def slugify(self, text):
-
         text = (text or "").lower().strip()
         text = re.sub(r"[^a-z0-9]+", "-", text)
-
         return text.strip("-")
 
     def generate_unique_slug(self, db, slug):
-
         base_slug = self.slugify(slug)
 
         if not base_slug:
@@ -284,21 +266,18 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
         while db.query(Blog).filter(
             Blog.slug == unique_slug
         ).first():
-
             unique_slug = f"{base_slug}-{counter}"
             counter += 1
 
         return unique_slug
 
     def get_photo_path(self, file_id):
-
         if not file_id:
             return ""
 
         client = FileServiceClient("localhost:5055")
 
         try:
-
             file_data = client.get_file(file_id)
 
             photo_path = (
@@ -315,18 +294,15 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             return photo_path
 
         except grpc.RpcError as exc:
-
             print(
                 f"Could not get photo for file_id={file_id}: {exc}"
             )
-
             return ""
 
         finally:
             client.close()
 
     def validate_file(self, file_id, context):
-
         if not file_id:
             return
 
@@ -335,13 +311,10 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
         client = FileServiceClient("localhost:5055")
 
         try:
-
             client.get_file(file_id)
 
         except grpc.RpcError as exc:
-
             if exc.code() == grpc.StatusCode.NOT_FOUND:
-
                 context.abort(
                     grpc.StatusCode.NOT_FOUND,
                     translate_error("file_not_found", language)
@@ -356,14 +329,11 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             client.close()
 
     def add_category_and_tags(self, blog_response, blog):
-
         if blog.category:
-
             blog_response.category.id = blog.category.id
             blog_response.category.name = blog.category.name
 
         for tag in blog.tags:
-
             tag_response = blog_response.tags.add()
             tag_response.id = tag.id
             tag_response.name = tag.name
@@ -371,17 +341,14 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
         return blog_response
 
     def GetBlogs(self, request, context):
-
         print("GetBlogs request received by gRPC server")
 
         language = self.get_language(context)
-
         print(f"Selected language: {language}")
 
         db: Session = SessionLocal()
 
         try:
-
             blogs = (
                 db.query(Blog)
                 .options(
@@ -393,16 +360,10 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             )
 
             response = blog_pb2.BlogList()
-
             now = self.utc_now()
 
             for blog in blogs:
-
-                self.get_blog_view_stats(
-                    db,
-                    blog,
-                    now
-                )
+                self.get_blog_view_stats(db, blog, now)
 
                 blog_response = response.blogs.add()
 
@@ -414,7 +375,6 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             return response
 
         except Exception:
-
             db.rollback()
             raise
 
@@ -422,17 +382,14 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             db.close()
 
     def GetBlog(self, request, context):
-
         print("GetBlog request received by gRPC server")
 
         language = self.get_language(context)
-
         print(f"Selected language: {language}")
 
         db: Session = SessionLocal()
 
         try:
-
             blog = (
                 db.query(Blog)
                 .options(
@@ -447,7 +404,6 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             )
 
             if not blog:
-
                 context.abort(
                     grpc.StatusCode.NOT_FOUND,
                     translate_error("blog_not_found", language)
@@ -455,24 +411,84 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
 
             now = self.utc_now()
 
-            # ثبت بازدید جدید
+            # ذخیره زمان UTC به صورت naive برای سازگاری با SQLite
+            now_db = now.replace(tzinfo=None)
 
-            blog_view = BlogView(
-                blog_id=blog.id,
-                viewed_at=now
+            # محدوده روز جاری UTC
+            start_of_day = now_db.replace(
+                hour=0,
+                minute=0,
+                second=0,
+                microsecond=0
             )
 
-            db.add(blog_view)
+            end_of_day = start_of_day + timedelta(days=1)
 
-            # افزایش تعداد کل بازدید
+            # بررسی بازدید قبلی همین بلاگ در امروز
+            existing_view = (
+                db.query(BlogView)
+                .filter(
+                    BlogView.blog_id == blog.id,
+                    BlogView.viewed_at >= start_of_day,
+                    BlogView.viewed_at < end_of_day
+                )
+                .first()
+            )
 
-            blog.view_num = (blog.view_num or 0) + 1
-            blog.last_view_at = now
+            if not existing_view:
+                try:
+                    blog_view = BlogView(
+                        blog_id=blog.id,
+                        viewed_at=now_db
+                    )
 
-            # ثبت بازدید قبل از محاسبه آمار
+                    db.add(blog_view)
 
-            db.flush()
+                    blog.view_num = (blog.view_num or 0) + 1
+                    blog.last_view_at = now_db
 
+                    # ثبت بازدید و اعمال محدودیت unique index
+                    db.flush()
+
+                except IntegrityError:
+                    # ممکن است درخواست هم‌زمان دیگری ثبت شده باشد
+                    db.rollback()
+
+                    existing_view = (
+                        db.query(BlogView)
+                        .filter(
+                            BlogView.blog_id == request.blog_id,
+                            BlogView.viewed_at >= start_of_day,
+                            BlogView.viewed_at < end_of_day
+                        )
+                        .first()
+                    )
+
+                    # اگر رکورد وجود ندارد، خطا مربوط به مورد دیگری است
+                    if not existing_view:
+                        raise
+
+                    # بارگذاری مجدد بلاگ پس از rollback
+                    blog = (
+                        db.query(Blog)
+                        .options(
+                            selectinload(Blog.category),
+                            selectinload(Blog.tags),
+                        )
+                        .filter(
+                            Blog.id == request.blog_id,
+                            Blog.language == language
+                        )
+                        .first()
+                    )
+
+                    if not blog:
+                        context.abort(
+                            grpc.StatusCode.NOT_FOUND,
+                            translate_error("blog_not_found", language)
+                        )
+
+            # محاسبه آمار بازدید
             self.get_blog_view_stats(
                 db,
                 blog,
@@ -492,12 +508,10 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             return response
 
         except grpc.RpcError:
-
             db.rollback()
             raise
 
         except Exception:
-
             db.rollback()
             raise
 
@@ -505,11 +519,9 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             db.close()
 
     def CreateBlog(self, request, context):
-
         print("CreateBlog request received by gRPC server")
 
         language = self.get_language(context)
-
         print(f"Selected language: {language}")
 
         if request.file_id:
@@ -518,7 +530,6 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
         db: Session = SessionLocal()
 
         try:
-
             input_slug = request.slug or request.title
 
             unique_slug = self.generate_unique_slug(
@@ -531,7 +542,6 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             ).first()
 
             if not category:
-
                 context.abort(
                     grpc.StatusCode.NOT_FOUND,
                     translate_error("category_not_found", language)
@@ -547,7 +557,6 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             )
 
             if len(tags) != len(set(tag_ids)):
-
                 context.abort(
                     grpc.StatusCode.NOT_FOUND,
                     translate_error("tag_not_found", language)
@@ -592,7 +601,6 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             return response
 
         except IntegrityError:
-
             db.rollback()
 
             context.abort(
@@ -601,12 +609,10 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             )
 
         except grpc.RpcError:
-
             db.rollback()
             raise
 
         except Exception:
-
             db.rollback()
             raise
 
@@ -614,11 +620,9 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             db.close()
 
     def UpdateBlog(self, request, context):
-
         print("UpdateBlog request received by gRPC server")
 
         language = self.get_language(context)
-
         print(f"Selected language: {language}")
 
         if request.file_id:
@@ -627,14 +631,12 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
         db: Session = SessionLocal()
 
         try:
-
             blog = db.query(Blog).filter(
                 Blog.id == request.blog_id,
                 Blog.language == language
             ).first()
 
             if not blog:
-
                 context.abort(
                     grpc.StatusCode.NOT_FOUND,
                     translate_error("blog_not_found", language)
@@ -643,7 +645,6 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             new_slug = self.slugify(request.slug)
 
             if new_slug and new_slug != blog.slug:
-
                 new_slug = self.generate_unique_slug(
                     db,
                     new_slug
@@ -681,7 +682,6 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             return response
 
         except IntegrityError:
-
             db.rollback()
 
             context.abort(
@@ -690,12 +690,10 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             )
 
         except grpc.RpcError:
-
             db.rollback()
             raise
 
         except Exception:
-
             db.rollback()
             raise
 
@@ -703,17 +701,14 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             db.close()
 
     def DeleteBlog(self, request, context):
-
         print("DeleteBlog request received by gRPC server")
 
         language = self.get_language(context)
-
         print(f"Selected language: {language}")
 
         db: Session = SessionLocal()
 
         try:
-
             blog = (
                 db.query(Blog)
                 .options(
@@ -728,7 +723,6 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             )
 
             if not blog:
-
                 context.abort(
                     grpc.StatusCode.NOT_FOUND,
                     translate_error("blog_not_found", language)
@@ -747,12 +741,10 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
             return response
 
         except grpc.RpcError:
-
             db.rollback()
             raise
 
         except Exception:
-
             db.rollback()
             raise
 
@@ -761,7 +753,6 @@ class BlogService(blog_pb2_grpc.BlogServiceServicer):
 
 
 def serve():
-
     server = grpc.server(
         futures.ThreadPoolExecutor(max_workers=10)
     )
