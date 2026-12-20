@@ -113,6 +113,23 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
 
         return query.all()
 
+    # فقط یک بازدید برای هر بلاگ در هر روز محاسبه می‌شود
+    def unique_daily_views(self, views):
+
+        unique_views = {}
+
+        for view in views:
+
+            key = (
+                view.blog_id,
+                view.viewed_at.date()
+            )
+
+            if key not in unique_views:
+                unique_views[key] = view
+
+        return list(unique_views.values())
+
     def build_response(self, counts):
 
         response = view_pb2.ViewResponse()
@@ -154,6 +171,8 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
             views = self.get_views(
                 db, request, start_date, end_date
             )
+
+            views = self.unique_daily_views(views)
 
             counts = defaultdict(int)
 
@@ -209,6 +228,8 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
             views = self.get_views(
                 db, request, start_date, end_date
             )
+
+            views = self.unique_daily_views(views)
 
             counts = defaultdict(int)
 
@@ -279,6 +300,8 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
             views = self.get_views(
                 db, request, start_date, end_date
             )
+
+            views = self.unique_daily_views(views)
 
             counts = defaultdict(int)
 
@@ -423,6 +446,8 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
 
             views = views_query.all()
 
+            views = self.unique_daily_views(views)
+
             blog_views = defaultdict(list)
             daily_counts = defaultdict(int)
 
@@ -534,6 +559,7 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
                 )
 
                 response.highest_views = highest["total_views"]
+
                 response.lowest_views = lowest["total_views"]
 
                 response.most_viewed_blog.CopyFrom(
