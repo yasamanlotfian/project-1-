@@ -33,7 +33,8 @@ SERVICES = {
     "comment": "http://127.0.0.1:7005/openapi.json",
     "tag": "http://127.0.0.1:7007/openapi.json",
     "category": "http://127.0.0.1:7008/openapi.json",
-    "aggregation": "http://127.0.0.1:7009/openapi.json"
+    "aggregation": "http://127.0.0.1:7009/openapi.json",
+    "view": "http://127.0.0.1:7010/openapi.json"
 }
 
 
@@ -342,7 +343,10 @@ def root():
             "category":
             "http://127.0.0.1:7008",
 
-          "aggregation": "http://127.0.0.1:7009"
+          "aggregation": "http://127.0.0.1:7009",
+
+            "view":
+          "http://127.0.0.1:7010"
 
         }
     }
