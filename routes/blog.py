@@ -3,9 +3,11 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.exc import IntegrityError
 
 from database import get_db
 from tables.blog import Blog
+from tables.blog_view import BlogView
 from schemas.blog import (
     BlogCreate,
     BlogUpdate,
@@ -177,18 +179,59 @@ def get_blog(
             detail="Blog not found"
         )
 
-    now = datetime.now(timezone.utc)
+    # Current UTC time
+    now = datetime.now(timezone.utc).replace(
+        tzinfo=None
+    )
 
-    if (
-        blog.last_view_at is None
-        or now - blog.last_view_at
-        >= timedelta(minutes=1)
-    ):
-        blog.view_num += 1
-        blog.last_view_at = now
+    # Start and end of today (UTC)
+    start_of_day = now.replace(
+        hour=0,
+        minute=0,
+        second=0,
+        microsecond=0
+    )
 
-        db.commit()
-        db.refresh(blog)
+    end_of_day = start_of_day + timedelta(days=1)
+
+    # Check whether this blog has already been viewed today
+    existing_view = (
+        db.query(BlogView)
+        .filter(
+            BlogView.blog_id == blog.id,
+            BlogView.viewed_at >= start_of_day,
+            BlogView.viewed_at < end_of_day
+        )
+        .first()
+    )
+
+    if not existing_view:
+        try:
+            db.add(
+                BlogView(
+                    blog_id=blog.id,
+                    viewed_at=now
+                )
+            )
+
+            blog.view_num += 1
+            blog.last_view_at = now
+
+            db.commit()
+            db.refresh(blog)
+
+        except IntegrityError:
+            db.rollback()
+
+            blog = (
+                db.query(Blog)
+                .options(
+                    selectinload(Blog.category),
+                    selectinload(Blog.tags)
+                )
+                .filter(Blog.slug == slug)
+                .first()
+            )
 
     return blog
 
