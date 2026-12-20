@@ -59,6 +59,10 @@ SERVICES = {
         "name": "category service",
         "url": "http://127.0.0.1:7008",
     },
+    "View": {
+        "name": "view service",
+        "url": "http://127.0.0.1:7010",
+    },
 }
 
 
@@ -117,7 +121,7 @@ def build_openapi():
             "version": "1.0.0",
             "description": (
                 "Unified API documentation for User, Blog, Gallery, "
-                "File, Comment, Tag, Category and Aggregation services."
+                "File, Comment, Tag, Category, View and Aggregation services."
             ),
         },
 
