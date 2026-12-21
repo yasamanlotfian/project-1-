@@ -31,6 +31,8 @@ message ViewRequest {
     string end_date = 3;
 
     string language = 4;
+
+    string  weekday = 5; 
 }
 
 
@@ -70,7 +72,9 @@ message BlogsStatisticsRequest {
     string end_date = 2;
 
     string language = 3;
-}
+     
+    string  weekday = 4; 
+}           
 
 
 message BlogsStatisticsResponse {
