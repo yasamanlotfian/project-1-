@@ -43,6 +43,7 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
                 "Invalid Gregorian date. Format: YYYY-MM-DD"
             )
 
+    # اعتبارسنجی درخواست
     def validate_request(self, request, context):
 
         if hasattr(request, "blog_id") and request.blog_id < 0:
@@ -90,6 +91,21 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
                 str(error)
             )
 
+    # اعتبارسنجی روز هفته
+    def validate_weekday(self, request, context):
+
+        weekday = getattr(request, "weekday", "") or ""
+        weekday = weekday.strip()
+
+        if weekday and weekday not in WEEKDAYS:
+            context.abort(
+                grpc.StatusCode.INVALID_ARGUMENT,
+                "Invalid weekday. Use Persian weekday names."
+            )
+
+        return weekday
+
+    # دریافت بازدیدها
     def get_views(self, db, request, start_date, end_date):
 
         query = db.query(BlogView)
@@ -104,7 +120,7 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
                 Blog,
                 Blog.id == BlogView.blog_id
             ).filter(
-                Blog.language == request.language
+                Blog.language == request.language.strip().lower()
             )
 
         if start_date:
@@ -141,6 +157,27 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
 
         return list(unique_views.values())
 
+   
+    def filter_by_weekday(self, views, weekday, context):
+
+        weekday = (weekday or "").strip()
+
+        if not weekday:
+            return views
+
+        if weekday not in WEEKDAYS:
+            context.abort(
+                grpc.StatusCode.INVALID_ARGUMENT,
+                "Invalid weekday. Use Persian weekday names."
+            )
+
+        return [
+            view for view in views
+            if WEEKDAYS[
+                self.get_week_offset(view.viewed_at.date())
+            ] == weekday
+        ]
+
     def build_response(self, counts):
 
         response = view_pb2.ViewResponse()
@@ -167,9 +204,10 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
                 views=item["views"]
             )
 
-    # شروع هفته شنبه
+
     def get_week_offset(self, gregorian_date):
         return (gregorian_date.weekday() + 2) % 7
+
 
     def GetDailyViews(self, request, context):
 
@@ -180,11 +218,17 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
                 request, context
             )
 
+            weekday = self.validate_weekday(request, context)
+
             views = self.get_views(
                 db, request, start_date, end_date
             )
 
             views = self.unique_daily_views(views)
+
+            views = self.filter_by_weekday(
+                views, weekday, context
+            )
 
             counts = defaultdict(int)
 
@@ -196,7 +240,15 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
                 current = start_date
 
                 while current <= end_date:
-                    counts[current] += 0
+
+                    if (
+                        not weekday
+                        or WEEKDAYS[
+                            self.get_week_offset(current)
+                        ] == weekday
+                    ):
+                        counts[current] += 0
+
                     current += timedelta(days=1)
 
             response = self.build_response(counts)
@@ -232,11 +284,17 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
                 request, context
             )
 
+            weekday = self.validate_weekday(request, context)
+
             views = self.get_views(
                 db, request, start_date, end_date
             )
 
             views = self.unique_daily_views(views)
+
+            views = self.filter_by_weekday(
+                views, weekday, context
+            )
 
             counts = defaultdict(int)
 
@@ -256,11 +314,18 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
 
                 while current <= end_date:
 
-                    offset = self.get_week_offset(current)
+                    if (
+                        not weekday
+                        or WEEKDAYS[
+                            self.get_week_offset(current)
+                        ] == weekday
+                    ):
 
-                    week_start = current - timedelta(days=offset)
+                        offset = self.get_week_offset(current)
 
-                    counts[week_start] += 0
+                        week_start = current - timedelta(days=offset)
+
+                        counts[week_start] += 0
 
                     current += timedelta(days=1)
 
@@ -288,6 +353,7 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
         finally:
             db.close()
 
+   
     def GetYearlyViews(self, request, context):
 
         db = SessionLocal()
@@ -297,11 +363,17 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
                 request, context
             )
 
+            weekday = self.validate_weekday(request, context)
+
             views = self.get_views(
                 db, request, start_date, end_date
             )
 
             views = self.unique_daily_views(views)
+
+            views = self.filter_by_weekday(
+                views, weekday, context
+            )
 
             counts = defaultdict(int)
 
@@ -345,6 +417,7 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
         finally:
             db.close()
 
+    # آمار کلی بلاگ‌ها
     def GetBlogsStatistics(self, request, context):
 
         db = SessionLocal()
@@ -353,6 +426,8 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
             start_date, end_date = self.validate_request(
                 request, context
             )
+
+            weekday = self.validate_weekday(request, context)
 
             today = datetime.utcnow().date()
 
@@ -376,7 +451,7 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
 
             if request.language:
                 blogs_query = blogs_query.filter(
-                    Blog.language == request.language
+                    Blog.language == request.language.strip().lower()
                 )
 
             blogs = blogs_query.order_by(Blog.id).all()
@@ -388,7 +463,7 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
 
             if request.language:
                 views_query = views_query.filter(
-                    Blog.language == request.language
+                    Blog.language == request.language.strip().lower()
                 )
 
             if start_date:
@@ -410,6 +485,10 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
 
             views = self.unique_daily_views(views)
 
+            views = self.filter_by_weekday(
+                views, weekday, context
+            )
+
             blog_views = defaultdict(list)
             daily_counts = defaultdict(int)
 
@@ -425,7 +504,16 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
 
             blog_totals = []
 
-            report_start = start_date or anchor_date
+            # اگر تاریخ شروع وارد نشده باشد،
+            # از اولین بازدید موجود در گزارش شروع می‌کنیم.
+            if start_date:
+                report_start = start_date
+            elif views:
+                report_start = min(
+                    view.viewed_at.date() for view in views
+                )
+            else:
+                report_start = anchor_date
 
             for blog in blogs:
 
@@ -468,6 +556,13 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
                 while current <= anchor_date:
 
                     weekday_index = self.get_week_offset(current)
+
+                    if (
+                        weekday
+                        and WEEKDAYS[weekday_index] != weekday
+                    ):
+                        current += timedelta(days=1)
+                        continue
 
                     item.daily_statistics.add(
                         date=current.strftime("%Y-%m-%d"),
@@ -541,6 +636,13 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
             while current <= anchor_date:
 
                 weekday_index = self.get_week_offset(current)
+
+                if (
+                    weekday
+                    and WEEKDAYS[weekday_index] != weekday
+                ):
+                    current += timedelta(days=1)
+                    continue
 
                 response.daily_statistics.add(
                     date=current.strftime("%Y-%m-%d"),
