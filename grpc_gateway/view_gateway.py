@@ -71,7 +71,8 @@ def get_view_statistics(
     blog_id,
     start_date,
     end_date,
-    language
+    language,
+    weekday
 ):
 
     try:
@@ -80,7 +81,8 @@ def get_view_statistics(
             blog_id=blog_id,
             start_date=start_date or "",
             end_date=end_date or "",
-            language=(language or "").strip().lower()
+            language=(language or "").strip().lower(),
+            weekday=weekday or ""
         )
 
         response = method(
@@ -97,7 +99,8 @@ def get_view_statistics(
 def get_blogs_statistics(
     start_date,
     end_date,
-    language
+    language,
+    weekday
 ):
 
     try:
@@ -105,7 +108,8 @@ def get_blogs_statistics(
         request = view_pb2.BlogsStatisticsRequest(
             start_date=start_date or "",
             end_date=end_date or "",
-            language=(language or "").strip().lower()
+            language=(language or "").strip().lower(),
+            weekday=weekday or ""
         )
 
         response = stub.GetBlogsStatistics(
@@ -124,7 +128,8 @@ def get_daily_views(
     blog_id: int = 0,
     start_date: str | None = None,
     end_date: str | None = None,
-    language: str | None = None
+    language: str | None = None,
+    weekday: str | None = None
 ):
 
     return get_view_statistics(
@@ -132,7 +137,8 @@ def get_daily_views(
         blog_id,
         start_date,
         end_date,
-        language
+        language,
+        weekday
     )
 
 
@@ -141,7 +147,8 @@ def get_weekly_views(
     blog_id: int = 0,
     start_date: str | None = None,
     end_date: str | None = None,
-    language: str | None = None
+    language: str | None = None,
+    weekday: str | None = None
 ):
 
     return get_view_statistics(
@@ -149,7 +156,8 @@ def get_weekly_views(
         blog_id,
         start_date,
         end_date,
-        language
+        language,
+        weekday
     )
 
 
@@ -158,7 +166,8 @@ def get_yearly_views(
     blog_id: int = 0,
     start_date: str | None = None,
     end_date: str | None = None,
-    language: str | None = None
+    language: str | None = None,
+    weekday: str | None = None
 ):
 
     return get_view_statistics(
@@ -166,21 +175,24 @@ def get_yearly_views(
         blog_id,
         start_date,
         end_date,
-        language
+        language,
+        weekday
     )
 
 
-@app.get("/view/blogs/statistics")
+@app.get("/view/list")
 def get_blogs_statistics_route(
     start_date: str | None = None,
     end_date: str | None = None,
-    language: str = "fa"
+    language: str = "fa",
+    weekday: str | None = None
 ):
 
     return get_blogs_statistics(
         start_date,
         end_date,
-        language
+        language,
+        weekday
     )
 
 

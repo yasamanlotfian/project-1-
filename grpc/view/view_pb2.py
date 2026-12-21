@@ -24,7 +24,7 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\nview.proto\x12\x04view\"V\n\x0bViewRequest\x12\x0f\n\x07\x62log_id\x18\x01 \x01(\x05\x12\x12\n\nstart_date\x18\x02 \x01(\t\x12\x10\n\x08\x65nd_date\x18\x03 \x01(\t\x12\x10\n\x08language\x18\x04 \x01(\t\"\x85\x01\n\x0cViewResponse\x12\x13\n\x0btotal_views\x18\x01 \x01(\x05\x12\x15\n\rhighest_views\x18\x02 \x01(\x05\x12\x14\n\x0clowest_views\x18\x03 \x01(\x05\x12\x14\n\x0c\x61verage_view\x18\x04 \x01(\x01\x12\x1d\n\x05items\x18\x05 \x03(\x0b\x32\x0e.view.ViewItem\"J\n\x08ViewItem\x12\x0c\n\x04\x64\x61te\x18\x01 \x01(\t\x12\x10\n\x08\x65nd_date\x18\x02 \x01(\t\x12\x0f\n\x07weekday\x18\x03 \x01(\t\x12\r\n\x05views\x18\x04 \x01(\x05\"P\n\x16\x42logsStatisticsRequest\x12\x12\n\nstart_date\x18\x01 \x01(\t\x12\x10\n\x08\x65nd_date\x18\x02 \x01(\t\x12\x10\n\x08language\x18\x03 \x01(\t\"\xce\x02\n\x17\x42logsStatisticsResponse\x12\x13\n\x0btotal_views\x18\x01 \x01(\x05\x12\x13\n\x0btotal_blogs\x18\x02 \x01(\x05\x12\x15\n\raverage_views\x18\x03 \x01(\x01\x12\x32\n\x10most_viewed_blog\x18\x04 \x01(\x0b\x32\x18.view.BlogStatisticsItem\x12\x33\n\x11least_viewed_blog\x18\x05 \x01(\x0b\x32\x18.view.BlogStatisticsItem\x12\x15\n\rhighest_views\x18\x06 \x01(\x05\x12\x14\n\x0clowest_views\x18\x07 \x01(\x05\x12\'\n\x05\x62logs\x18\x08 \x03(\x0b\x32\x18.view.BlogStatisticsItem\x12\x33\n\x10\x64\x61ily_statistics\x18\t \x03(\x0b\x32\x19.view.BlogDailyStatistics\"I\n\x13\x42logDailyStatistics\x12\x0c\n\x04\x64\x61te\x18\x01 \x01(\t\x12\x0f\n\x07weekday\x18\x02 \x01(\t\x12\x13\n\x0btotal_views\x18\x03 \x01(\x05\"\xd1\x01\n\x12\x42logStatisticsItem\x12\x0f\n\x07\x62log_id\x18\x01 \x01(\x05\x12\r\n\x05title\x18\x02 \x01(\t\x12\x10\n\x08language\x18\x03 \x01(\t\x12\x13\n\x0btotal_views\x18\x04 \x01(\x05\x12\x13\n\x0b\x64\x61ily_views\x18\x05 \x01(\x05\x12\x14\n\x0cweekly_views\x18\x06 \x01(\x05\x12\x14\n\x0cyearly_views\x18\x07 \x01(\x05\x12\x33\n\x10\x64\x61ily_statistics\x18\x08 \x03(\x0b\x32\x19.view.BlogDailyStatistics2\x8a\x02\n\x0bViewService\x12\x36\n\rGetDailyViews\x12\x11.view.ViewRequest\x1a\x12.view.ViewResponse\x12\x37\n\x0eGetWeeklyViews\x12\x11.view.ViewRequest\x1a\x12.view.ViewResponse\x12\x37\n\x0eGetYearlyViews\x12\x11.view.ViewRequest\x1a\x12.view.ViewResponse\x12Q\n\x12GetBlogsStatistics\x12\x1c.view.BlogsStatisticsRequest\x1a\x1d.view.BlogsStatisticsResponseb\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\nview.proto\x12\x04view\"g\n\x0bViewRequest\x12\x0f\n\x07\x62log_id\x18\x01 \x01(\x05\x12\x12\n\nstart_date\x18\x02 \x01(\t\x12\x10\n\x08\x65nd_date\x18\x03 \x01(\t\x12\x10\n\x08language\x18\x04 \x01(\t\x12\x0f\n\x07weekday\x18\x05 \x01(\t\"\x85\x01\n\x0cViewResponse\x12\x13\n\x0btotal_views\x18\x01 \x01(\x05\x12\x15\n\rhighest_views\x18\x02 \x01(\x05\x12\x14\n\x0clowest_views\x18\x03 \x01(\x05\x12\x14\n\x0c\x61verage_view\x18\x04 \x01(\x01\x12\x1d\n\x05items\x18\x05 \x03(\x0b\x32\x0e.view.ViewItem\"J\n\x08ViewItem\x12\x0c\n\x04\x64\x61te\x18\x01 \x01(\t\x12\x10\n\x08\x65nd_date\x18\x02 \x01(\t\x12\x0f\n\x07weekday\x18\x03 \x01(\t\x12\r\n\x05views\x18\x04 \x01(\x05\"a\n\x16\x42logsStatisticsRequest\x12\x12\n\nstart_date\x18\x01 \x01(\t\x12\x10\n\x08\x65nd_date\x18\x02 \x01(\t\x12\x10\n\x08language\x18\x03 \x01(\t\x12\x0f\n\x07weekday\x18\x04 \x01(\t\"\xce\x02\n\x17\x42logsStatisticsResponse\x12\x13\n\x0btotal_views\x18\x01 \x01(\x05\x12\x13\n\x0btotal_blogs\x18\x02 \x01(\x05\x12\x15\n\raverage_views\x18\x03 \x01(\x01\x12\x32\n\x10most_viewed_blog\x18\x04 \x01(\x0b\x32\x18.view.BlogStatisticsItem\x12\x33\n\x11least_viewed_blog\x18\x05 \x01(\x0b\x32\x18.view.BlogStatisticsItem\x12\x15\n\rhighest_views\x18\x06 \x01(\x05\x12\x14\n\x0clowest_views\x18\x07 \x01(\x05\x12\'\n\x05\x62logs\x18\x08 \x03(\x0b\x32\x18.view.BlogStatisticsItem\x12\x33\n\x10\x64\x61ily_statistics\x18\t \x03(\x0b\x32\x19.view.BlogDailyStatistics\"I\n\x13\x42logDailyStatistics\x12\x0c\n\x04\x64\x61te\x18\x01 \x01(\t\x12\x0f\n\x07weekday\x18\x02 \x01(\t\x12\x13\n\x0btotal_views\x18\x03 \x01(\x05\"\xd1\x01\n\x12\x42logStatisticsItem\x12\x0f\n\x07\x62log_id\x18\x01 \x01(\x05\x12\r\n\x05title\x18\x02 \x01(\t\x12\x10\n\x08language\x18\x03 \x01(\t\x12\x13\n\x0btotal_views\x18\x04 \x01(\x05\x12\x13\n\x0b\x64\x61ily_views\x18\x05 \x01(\x05\x12\x14\n\x0cweekly_views\x18\x06 \x01(\x05\x12\x14\n\x0cyearly_views\x18\x07 \x01(\x05\x12\x33\n\x10\x64\x61ily_statistics\x18\x08 \x03(\x0b\x32\x19.view.BlogDailyStatistics2\x8a\x02\n\x0bViewService\x12\x36\n\rGetDailyViews\x12\x11.view.ViewRequest\x1a\x12.view.ViewResponse\x12\x37\n\x0eGetWeeklyViews\x12\x11.view.ViewRequest\x1a\x12.view.ViewResponse\x12\x37\n\x0eGetYearlyViews\x12\x11.view.ViewRequest\x1a\x12.view.ViewResponse\x12Q\n\x12GetBlogsStatistics\x12\x1c.view.BlogsStatisticsRequest\x1a\x1d.view.BlogsStatisticsResponseb\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -32,19 +32,19 @@ _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'view_pb2', _globals)
 if not _descriptor._USE_C_DESCRIPTORS:
   DESCRIPTOR._loaded_options = None
   _globals['_VIEWREQUEST']._serialized_start=20
-  _globals['_VIEWREQUEST']._serialized_end=106
-  _globals['_VIEWRESPONSE']._serialized_start=109
-  _globals['_VIEWRESPONSE']._serialized_end=242
-  _globals['_VIEWITEM']._serialized_start=244
-  _globals['_VIEWITEM']._serialized_end=318
-  _globals['_BLOGSSTATISTICSREQUEST']._serialized_start=320
-  _globals['_BLOGSSTATISTICSREQUEST']._serialized_end=400
-  _globals['_BLOGSSTATISTICSRESPONSE']._serialized_start=403
-  _globals['_BLOGSSTATISTICSRESPONSE']._serialized_end=737
-  _globals['_BLOGDAILYSTATISTICS']._serialized_start=739
-  _globals['_BLOGDAILYSTATISTICS']._serialized_end=812
-  _globals['_BLOGSTATISTICSITEM']._serialized_start=815
-  _globals['_BLOGSTATISTICSITEM']._serialized_end=1024
-  _globals['_VIEWSERVICE']._serialized_start=1027
-  _globals['_VIEWSERVICE']._serialized_end=1293
+  _globals['_VIEWREQUEST']._serialized_end=123
+  _globals['_VIEWRESPONSE']._serialized_start=126
+  _globals['_VIEWRESPONSE']._serialized_end=259
+  _globals['_VIEWITEM']._serialized_start=261
+  _globals['_VIEWITEM']._serialized_end=335
+  _globals['_BLOGSSTATISTICSREQUEST']._serialized_start=337
+  _globals['_BLOGSSTATISTICSREQUEST']._serialized_end=434
+  _globals['_BLOGSSTATISTICSRESPONSE']._serialized_start=437
+  _globals['_BLOGSSTATISTICSRESPONSE']._serialized_end=771
+  _globals['_BLOGDAILYSTATISTICS']._serialized_start=773
+  _globals['_BLOGDAILYSTATISTICS']._serialized_end=846
+  _globals['_BLOGSTATISTICSITEM']._serialized_start=849
+  _globals['_BLOGSTATISTICSITEM']._serialized_end=1058
+  _globals['_VIEWSERVICE']._serialized_start=1061
+  _globals['_VIEWSERVICE']._serialized_end=1327
 # @@protoc_insertion_point(module_scope)
