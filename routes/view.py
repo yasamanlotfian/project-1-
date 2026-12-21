@@ -39,6 +39,26 @@ def validate_date_range(start_date, end_date):
         )
 
 
+def filter_by_weekday(views, weekday=None):
+    if not weekday:
+        return views
+
+    weekday = weekday.strip()
+
+    if weekday not in WEEKDAYS:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid weekday. Use Persian weekday names."
+        )
+
+    return [
+        view for view in views
+        if WEEKDAYS[
+            (view.viewed_at.weekday() + 2) % 7
+        ] == weekday
+    ]
+
+
 def get_view_query(
     db: Session,
     start_date: date | None,
@@ -52,7 +72,6 @@ def get_view_query(
 
     language = normalize_language(language)
 
-    # all یعنی همه زبان‌ها؛ نباید فیلتر زبان اعمال شود.
     if language not in ("", "all"):
         query = query.filter(
             Blog.language == language
@@ -105,11 +124,13 @@ def build_response(results):
 
 
 def get_daily_data(
-    db, start_date, end_date, language
+    db, start_date, end_date, language, weekday=None
 ):
     views = get_view_query(
         db, start_date, end_date, language
     ).all()
+
+    views = filter_by_weekday(views, weekday)
 
     daily_counts = defaultdict(int)
 
@@ -121,7 +142,12 @@ def get_daily_data(
         current_date = start_date
 
         while current_date <= end_date:
-            daily_counts[current_date] += 0
+            if (
+                weekday is None
+                or WEEKDAYS[(current_date.weekday() + 2) % 7] == weekday
+            ):
+                daily_counts[current_date] += 0
+
             current_date += timedelta(days=1)
 
     results = [
@@ -151,11 +177,13 @@ def get_daily_data(
 
 
 def get_weekly_data(
-    db, start_date, end_date, language
+    db, start_date, end_date, language, weekday=None
 ):
     views = get_view_query(
         db, start_date, end_date, language
     ).all()
+
+    views = filter_by_weekday(views, weekday)
 
     weekly_counts = defaultdict(int)
 
@@ -176,15 +204,20 @@ def get_weekly_data(
         current_date = start_date
 
         while current_date <= end_date:
-            days_since_saturday = (
-                current_date.weekday() + 2
-            ) % 7
+            if (
+                weekday is None
+                or WEEKDAYS[(current_date.weekday() + 2) % 7] == weekday
+            ):
+                days_since_saturday = (
+                    current_date.weekday() + 2
+                ) % 7
 
-            week_start = current_date - timedelta(
-                days=days_since_saturday
-            )
+                week_start = current_date - timedelta(
+                    days=days_since_saturday
+                )
 
-            weekly_counts[week_start] += 0
+                weekly_counts[week_start] += 0
+
             current_date += timedelta(days=1)
 
     results = [
@@ -214,11 +247,13 @@ def get_weekly_data(
 
 
 def get_yearly_data(
-    db, start_date, end_date, language
+    db, start_date, end_date, language, weekday=None
 ):
     views = get_view_query(
         db, start_date, end_date, language
     ).all()
+
+    views = filter_by_weekday(views, weekday)
 
     yearly_counts = defaultdict(int)
 
@@ -256,13 +291,15 @@ def get_yearly_data(
 
 
 def get_blogs_statistics(
-    db, start_date, end_date, language
+    db, start_date, end_date, language, weekday=None
 ):
     blogs = get_blog_query(db, language).all()
 
     views = get_view_query(
         db, start_date, end_date, language
     ).all()
+
+    views = filter_by_weekday(views, weekday)
 
     blog_counts = defaultdict(int)
 
@@ -309,12 +346,13 @@ def get_daily_statistics(
     start_date: date | None = None,
     end_date: date | None = None,
     language: str = "all",
+    weekday: str | None = None,
     db: Session = Depends(get_db)
 ):
     validate_date_range(start_date, end_date)
 
     response = get_daily_data(
-        db, start_date, end_date, language
+        db, start_date, end_date, language, weekday
     )
 
     response["language"] = normalize_language(language)
@@ -327,12 +365,13 @@ def get_weekly_statistics(
     start_date: date | None = None,
     end_date: date | None = None,
     language: str = "all",
+    weekday: str | None = None,
     db: Session = Depends(get_db)
 ):
     validate_date_range(start_date, end_date)
 
     response = get_weekly_data(
-        db, start_date, end_date, language
+        db, start_date, end_date, language, weekday
     )
 
     response["language"] = normalize_language(language)
@@ -345,12 +384,13 @@ def get_yearly_statistics(
     start_date: date | None = None,
     end_date: date | None = None,
     language: str = "all",
+    weekday: str | None = None,
     db: Session = Depends(get_db)
 ):
     validate_date_range(start_date, end_date)
 
     response = get_yearly_data(
-        db, start_date, end_date, language
+        db, start_date, end_date, language, weekday
     )
 
     response["language"] = normalize_language(language)
@@ -363,30 +403,41 @@ def get_view_list(
     start_date: date | None = None,
     end_date: date | None = None,
     language: str = "all",
+    weekday: str | None = None,
     db: Session = Depends(get_db)
 ):
     validate_date_range(start_date, end_date)
 
     language = normalize_language(language)
 
+    if weekday is not None:
+        weekday = weekday.strip()
+
+        if weekday not in WEEKDAYS:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid weekday. Use Persian weekday names."
+            )
+
     daily = get_daily_data(
-        db, start_date, end_date, language
+        db, start_date, end_date, language, weekday
     )
 
     weekly = get_weekly_data(
-        db, start_date, end_date, language
+        db, start_date, end_date, language, weekday
     )
 
     yearly = get_yearly_data(
-        db, start_date, end_date, language
+        db, start_date, end_date, language, weekday
     )
 
     blogs = get_blogs_statistics(
-        db, start_date, end_date, language
+        db, start_date, end_date, language, weekday
     )
 
     return {
         "language": language,
+        "weekday": weekday,
         "daily": daily,
         "weekly": weekly,
         "yearly": yearly,
