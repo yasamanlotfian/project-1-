@@ -32,7 +32,7 @@ message ViewRequest {
 
     string language = 4;
 
-    string  weekday = 5; 
+    string weekday = 5;
 }
 
 
@@ -72,10 +72,9 @@ message BlogsStatisticsRequest {
     string end_date = 2;
 
     string language = 3;
-     
-    string  weekday = 4; 
-}           
 
+    string weekday = 4;
+}
 
 message BlogsStatisticsResponse {
 
@@ -95,21 +94,25 @@ message BlogsStatisticsResponse {
 
     int32 highest_views = 6;
 
-  
     int32 lowest_views = 7;
 
 
     repeated BlogStatisticsItem blogs = 8;
-    
+
     repeated BlogDailyStatistics daily_statistics = 9;
 }
 
 
 
 message BlogDailyStatistics {
+
     string date = 1;
+
     string weekday = 2;
+
     int32 total_views = 3;
+
+    int32 view_num = 4;
 }
 
 
@@ -134,5 +137,7 @@ message BlogStatisticsItem {
 
     int32 yearly_views = 7;
 
-      repeated BlogDailyStatistics daily_statistics = 8;
+    repeated BlogDailyStatistics daily_statistics = 8;
+    
+     int32 view_num = 9;
 }

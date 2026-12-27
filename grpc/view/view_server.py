@@ -147,6 +147,7 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
         unique_views = {}
 
         for view in views:
+
             key = (
                 view.blog_id,
                 view.viewed_at.date()
@@ -157,7 +158,6 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
 
         return list(unique_views.values())
 
-   
     def filter_by_weekday(self, views, weekday, context):
 
         weekday = (weekday or "").strip()
@@ -204,10 +204,8 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
                 views=item["views"]
             )
 
-
     def get_week_offset(self, gregorian_date):
         return (gregorian_date.weekday() + 2) % 7
-
 
     def GetDailyViews(self, request, context):
 
@@ -353,7 +351,6 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
         finally:
             db.close()
 
-   
     def GetYearlyViews(self, request, context):
 
         db = SessionLocal()
@@ -398,7 +395,6 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
             for year, count in counts.items():
 
                 year_start = date(year, 1, 1)
-
                 year_end = date(year, 12, 31)
 
                 results.append({
@@ -508,10 +504,12 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
             # از اولین بازدید موجود در گزارش شروع می‌کنیم.
             if start_date:
                 report_start = start_date
+
             elif views:
                 report_start = min(
                     view.viewed_at.date() for view in views
                 )
+
             else:
                 report_start = anchor_date
 
@@ -535,6 +533,8 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
                     if year_start <= d <= anchor_date
                 )
 
+                # view_num برای تمام بلاگ‌ها
+                # حتی بلاگ‌های بدون بازدید
                 item = response.blogs.add(
                     blog_id=blog.id,
                     title=blog.title,
@@ -542,7 +542,8 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
                     total_views=total_views,
                     daily_views=daily_views,
                     weekly_views=weekly_views,
-                    yearly_views=yearly_views
+                    yearly_views=yearly_views,
+                    view_num=total_views
                 )
 
                 blog_daily_counts = defaultdict(int)
@@ -567,7 +568,7 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
                     item.daily_statistics.add(
                         date=current.strftime("%Y-%m-%d"),
                         weekday=WEEKDAYS[weekday_index],
-                        total_views=blog_daily_counts.get(
+                        view_num=blog_daily_counts.get(
                             current, 0
                         )
                     )
@@ -618,7 +619,8 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
                         blog_id=highest["blog_id"],
                         title=highest["title"],
                         language=highest["language"],
-                        total_views=highest["total_views"]
+                        total_views=highest["total_views"],
+                        view_num=highest["total_views"]
                     )
                 )
 
@@ -627,7 +629,8 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
                         blog_id=lowest["blog_id"],
                         title=lowest["title"],
                         language=lowest["language"],
-                        total_views=lowest["total_views"]
+                        total_views=lowest["total_views"],
+                        view_num=lowest["total_views"]
                     )
                 )
 
@@ -647,7 +650,7 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
                 response.daily_statistics.add(
                     date=current.strftime("%Y-%m-%d"),
                     weekday=WEEKDAYS[weekday_index],
-                    total_views=daily_counts.get(current, 0)
+                    view_num=daily_counts.get(current, 0)
                 )
 
                 current += timedelta(days=1)
