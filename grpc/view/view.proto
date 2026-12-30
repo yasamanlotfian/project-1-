@@ -65,6 +65,7 @@ message ViewItem {
 }
 
 
+
 message BlogsStatisticsRequest {
 
     string start_date = 1;
@@ -75,6 +76,8 @@ message BlogsStatisticsRequest {
 
     string weekday = 4;
 }
+
+
 
 message BlogsStatisticsResponse {
 
@@ -138,6 +141,6 @@ message BlogStatisticsItem {
     int32 yearly_views = 7;
 
     repeated BlogDailyStatistics daily_statistics = 8;
-    
-     int32 view_num = 9;
+
+    int32 view_num = 9;
 }
