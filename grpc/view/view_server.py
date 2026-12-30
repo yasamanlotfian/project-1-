@@ -437,9 +437,7 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
 
             week_offset = self.get_week_offset(anchor_date)
 
-            week_start = anchor_date - timedelta(
-                days=week_offset
-            )
+            week_start = anchor_date - timedelta(days=week_offset)
 
             year_start = date(anchor_date.year, 1, 1)
 
@@ -500,8 +498,6 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
 
             blog_totals = []
 
-            # اگر تاریخ شروع وارد نشده باشد،
-            # از اولین بازدید موجود در گزارش شروع می‌کنیم.
             if start_date:
                 report_start = start_date
 
@@ -533,8 +529,6 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
                     if year_start <= d <= anchor_date
                 )
 
-                # view_num برای تمام بلاگ‌ها
-                # حتی بلاگ‌های بدون بازدید
                 item = response.blogs.add(
                     blog_id=blog.id,
                     title=blog.title,
@@ -546,34 +540,24 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
                     view_num=total_views
                 )
 
+                # آمار روزانه مستقل برای هر بلاگ
                 blog_daily_counts = defaultdict(int)
 
                 for viewed_date in dates:
+
                     if report_start <= viewed_date <= anchor_date:
                         blog_daily_counts[viewed_date] += 1
 
-                current = report_start
-
-                while current <= anchor_date:
+                # فقط تاریخ‌هایی که بازدید واقعی دارند
+                for current in sorted(blog_daily_counts):
 
                     weekday_index = self.get_week_offset(current)
-
-                    if (
-                        weekday
-                        and WEEKDAYS[weekday_index] != weekday
-                    ):
-                        current += timedelta(days=1)
-                        continue
 
                     item.daily_statistics.add(
                         date=current.strftime("%Y-%m-%d"),
                         weekday=WEEKDAYS[weekday_index],
-                        view_num=blog_daily_counts.get(
-                            current, 0
-                        )
+                        view_num=blog_daily_counts[current]
                     )
-
-                    current += timedelta(days=1)
 
                 blog_totals.append({
                     "blog_id": blog.id,
@@ -634,26 +618,16 @@ class ViewServer(view_pb2_grpc.ViewServiceServicer):
                     )
                 )
 
-            current = report_start
-
-            while current <= anchor_date:
+            # آمار کلی روزانه فقط برای تاریخ‌های دارای بازدید
+            for current in sorted(daily_counts):
 
                 weekday_index = self.get_week_offset(current)
-
-                if (
-                    weekday
-                    and WEEKDAYS[weekday_index] != weekday
-                ):
-                    current += timedelta(days=1)
-                    continue
 
                 response.daily_statistics.add(
                     date=current.strftime("%Y-%m-%d"),
                     weekday=WEEKDAYS[weekday_index],
-                    view_num=daily_counts.get(current, 0)
+                    view_num=daily_counts[current]
                 )
-
-                current += timedelta(days=1)
 
             return response
 
